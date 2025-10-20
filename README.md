@@ -2,7 +2,7 @@
 
 Ce fichier reprendra les principales informations relatives à votre projet:
 
-Acronyme: CEPREA
+## Acronyme: CEPREA
 Titre: Outil de Certification de Présence Aux cours
 Client(s): Jean-Marie Jacquet
 Étudiant: KAMGAIN MEUPIAP Loïc Franck
