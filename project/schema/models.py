@@ -1,6 +1,7 @@
 # models.py
-from datetime import datetime
+from datetime import datetime, timezone
 import enum
+import uuid
 
 from sqlalchemy import (
     Column,
@@ -18,6 +19,10 @@ from sqlalchemy import (
 from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
+
+# petite fonction utilitaire pour avoir un datetime en UTC **avec timezone**
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
 
 # =========================
 # ENUMS selon ton schéma
@@ -45,8 +50,8 @@ class SessionTypeEnum(str, enum.Enum):
 class PresenceStatusEnum(str, enum.Enum):
     PRESENT = "PRESENT"
     EXCUSE_PARALLELE = "EXCUSE_PARALLELE"
-    ABSENT_JUSTIFIE = "ABSENT_JUSTIFIE"
-    ABSENT_NON_JUSTIFIE = "ABSENT_NON_JUSTIFIE"
+    ABSENCE_JUSTIFIEE = "ABSENCE_JUSTIFIE"
+    ABSENCE_NON_JUSTIFIEE = "ABSENCE_NON_JUSTIFIEE"
 
 
 class JustifTypeEnum(str, enum.Enum):
@@ -69,8 +74,8 @@ class User(Base):
     role = Column(Enum(RoleEnum), nullable=False)
     status = Column(Enum(UserStatusEnum), nullable=False, default=UserStatusEnum.PENDING)
     date_naissance = Column(Date, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+    created_at = Column(DateTime, default=utcnow, nullable=False)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
 
     # Relations
     sessions_enseignees = relationship("Session", back_populates="professeur", foreign_keys="Session.prof_matricule")
@@ -196,7 +201,7 @@ class TeacherUE(Base):
 class SessionCode(Base):
     __tablename__ = "session_codes"
 
-    id = Column(String(36), primary_key=True)  # UUID
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))  # UUID
 
     session_id = Column(String(36), ForeignKey("sessions.id"), nullable=False)
     ue_sigle = Column(String(20), ForeignKey("ues.sigle"), nullable=False)
@@ -227,14 +232,14 @@ class SessionCode(Base):
 class Presence(Base):
     __tablename__ = "presences"
 
-    id = Column(String(36), primary_key=True)  # UUID
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))  # UUID
 
     student_matricule = Column(String(30), ForeignKey("users.matricule"), nullable=False)
     session_id = Column(String(36), ForeignKey("sessions.id"), nullable=False)
 
     status = Column(Enum(PresenceStatusEnum), nullable=False)
     heures_comptees = Column(Numeric(5, 2), nullable=True)
-    horodatage = Column(DateTime, default=datetime.utcnow, nullable=False)
+    horodatage = Column(DateTime, default=utcnow, nullable=False)
 
     __table_args__ = (
         UniqueConstraint(
@@ -257,14 +262,14 @@ class Presence(Base):
 class JustificationDocument(Base):
     __tablename__ = "justification_documents"
 
-    id = Column(String(36), primary_key=True)  # UUID
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))  # UUID
 
     presence_id = Column(String(36), ForeignKey("presences.id"), nullable=False)
 
     justif_type = Column(Enum(JustifTypeEnum), nullable=False)
     fichier_ref = Column(String(255), nullable=False)
     intitule = Column(String(255), nullable=False)
-    date_depot = Column(DateTime, default=datetime.utcnow, nullable=False)
+    date_depot = Column(DateTime, default=utcnow, nullable=False)
 
     # Relations
     presence = relationship("Presence", back_populates="justifications")
@@ -277,7 +282,7 @@ class JustificationDocument(Base):
 class Report(Base):
     __tablename__ = "reports"
 
-    id = Column(String(36), primary_key=True)  # UUID
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))  # UUID
 
     scope = Column(String(50), nullable=False)  # 'UE' / 'ETUDIANT' / 'GLOBAL'
 
@@ -297,7 +302,7 @@ class Report(Base):
     par_type_tp = Column(JSON, nullable=True)
 
     generated_by = Column(String(30), ForeignKey("users.matricule"), nullable=False)
-    date_generation = Column(DateTime, default=datetime.utcnow, nullable=False)
+    date_generation = Column(DateTime, default=utcnow, nullable=False)
 
     # Relations
     ue = relationship("UE", back_populates="reports")
