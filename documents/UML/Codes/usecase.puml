@@ -1,0 +1,52 @@
+@startuml
+left to right direction
+skinparam actorStyle awesome
+skinparam usecase {
+  BackgroundColor #F7F9FC
+  BorderColor #3B82F6
+  ArrowColor #111
+}
+
+actor Etudiant as Etu
+actor Professeur as Prof
+actor Secretariat as Sec
+actor Administrateur as Admin
+
+rectangle "Système CEPREA (API neutre)" {
+  usecase UC1  as "Authentification / Gestion de profil"
+  usecase UC2  as "Inscription et validation de rôle"
+  usecase UC3  as "Sélection des UE (Étudiant)"
+  usecase UC4  as "Affectation des UE (Professeur)"
+  usecase UC5  as "Planification d'une séance (CM/TP, lieu, prof, horaires)"
+  usecase UC6  as "Génération du QR/Code pour une séance"
+  usecase UC7  as "Validation de présence (scan ou saisie)"
+  usecase UC8  as "Correction manuelle d'une présence"
+  usecase UC9  as "Rapports et statistiques"
+  usecase UC10 as "Exportation des données (CSV/PDF)"
+  usecase UC11 as "Contrôle d’accès par rôle ou par UE <<include>>"
+}
+
+Etu --> UC1
+Etu --> UC3
+Etu --> UC7
+
+Prof --> UC1
+Prof --> UC4
+Prof --> UC5
+Prof --> UC6
+Prof --> UC8
+
+Sec --> UC1
+Sec --> UC8
+Sec --> UC9
+Sec --> UC10
+
+Admin --> UC1
+Admin --> UC2
+Admin --> UC11
+
+' Relations transversales
+UC6 ..> UC5 : "par séance"
+UC7 ..> UC5 : "par séance"
+UC9 ..> UC10
+@enduml

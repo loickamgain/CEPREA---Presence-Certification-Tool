@@ -1,0 +1,32 @@
+@startuml
+autonumber
+actor "Étudiant" as ETU
+actor "Professeur" as PROF
+participant "Client" as UI
+participant "API CEPREA" as API
+database "BD" as DB
+
+== Étudiant : choisir ses UE ==
+ETU -> UI : Ouvrir "Mes UE"
+UI -> API : listUE()
+API -> DB : SELECT ue(*)
+DB --> API : liste
+API --> UI : liste
+ETU -> UI : Sélectionner UE[]
+UI -> API : enrollStudentUE(studentId, ueIds[])
+API -> DB : INSERT student_ue (bulk)
+DB --> API : OK
+API --> UI : 200
+
+== Professeur : affecter ses UE ==
+PROF -> UI : Ouvrir "Mes UE enseignées"
+UI -> API : listUE()
+API -> DB : SELECT ue(*)
+DB --> API : liste
+API --> UI : liste
+PROF -> UI : Choisir UE[]
+UI -> API : assignTeacherUE(teacherId, ueIds[])
+API -> DB : INSERT teacher_ue (bulk)
+DB --> API : OK
+API --> UI : 200
+@enduml

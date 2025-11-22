@@ -1,0 +1,47 @@
+# --- API & serveur ---
+fastapi
+uvicorn[standard]
+
+# --- Base de données & ORM ---
+sqlalchemy
+alembic
+mysqlclient           # ou: pymysql ou asyncmy selon ton driver MySQL
+python-dotenv         # gestion des variables d'environnement
+
+# --- Schémas & validation ---
+pydantic
+pydantic-settings
+
+# --- Authentification & sécurité ---
+passlib[bcrypt]       # hashage de mot de passe
+python-jose[cryptography]   # JWT
+python-multipart      # gestion des formulaires / fichiers (upload justificatifs)
+
+# --- QR codes & images ---
+qrcode
+Pillow                # pour manipuler les images si besoin
+
+# --- Tests & utilitaires ---
+httpx
+pytest
+pytest-asyncio
+httpx[http2]          # pour tester les endpoints HTTP/2 si besoin
+
+# --- Logging & Debug ---
+loguru
+
+# --- Utilitaires ---
+requests
+typing_extensions
+email-validator
+
+# --- Qualité de code (optionnel mais fortement conseillé) ---
+black
+isort
+mypy
+flake8
+
+# --- Documentation (optionnel) ---
+sphinx
+mkdocs
+mkdocs-material

@@ -1,0 +1,23 @@
+@startuml
+title Activité A4: Rapports horaires (CM vs TP)
+skinparam activity {
+  BackgroundColor #F7F9FC
+  BorderColor #111
+  ArrowColor #111
+}
+start
+:Choisir période, UE?, étudiant?, type? (CM/TP/tous);
+:Charger séances planifiées -> heuresInscrites;
+partition Agrégations {
+  :heuresSuivies = Σ(durée WHERE statut=PRESENT);
+  :heuresExcParall = Σ(durée WHERE statut=EXCUSE_PARALLELE);
+  :heuresAbsJust = Σ(durée WHERE statut=ABSENT_JUSTIFIE);
+  :heuresAbsNonJust = Σ(durée WHERE statut=ABSENT_NON_JUSTIFIE);
+}
+if (Export ?) then (oui)
+  :Générer CSV/PDF;
+else (non)
+  :Afficher tableaux + graphiques (option CM/TP);
+endif
+stop
+@enduml

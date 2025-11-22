@@ -1,0 +1,30 @@
+@startuml
+title Activité A1: Planifier une séance (neutre)
+skinparam activity {
+  BackgroundColor #F7F9FC
+  BorderColor #111
+  ArrowColor #111
+}
+start
+:Formulaire {ueId, type=CM|TP, lieuId, profId, jour, dateDebut, dateFin, groupe?};
+if (dateDebut < dateFin et jour = date(dateDebut) ?) then (oui)
+  :Check conflit professeur (créneau chevauchant, toutes UE);
+  if (Conflit prof ?) then (oui)
+    :Erreur "Professeur indisponible";
+    stop
+  else (non)
+    :Check conflit salle (même jour, créneau chevauchant, toutes UE);
+    if (Conflit salle ?) then (oui)
+      :Erreur "Salle indisponible à ce créneau";
+      stop
+    else (non)
+      :Créer Séance;
+      :Retour 201 {sessionId};
+      stop
+    endif
+  endif
+else (non)
+  :Erreur "Horaires invalides";
+  stop
+endif
+@enduml

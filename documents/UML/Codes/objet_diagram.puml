@@ -1,0 +1,97 @@
+@startuml
+title Diagramme d'objets: Instantané CEPREA (neutre)
+
+skinparam object {
+  BackgroundColor #F7F9FC
+  BorderColor #111
+}
+
+object UE_MATH101 {
+  id="ue-001"
+  sigle="MATH101"
+  nom="Analyse 1"
+  nbHeures=60
+  credits=6
+}
+
+object Lieu_Auditoire {
+  id="L-1"
+  nom="Auditoire A"
+  capacite=200
+  batiment="B1"
+}
+
+object Lieu_Labo {
+  id="L-2"
+  nom="Labo Info 2"
+  capacite=30
+  batiment="B2"
+}
+
+object Prof_PRO050380 {
+  id="u-prof-1"
+  role=PROFESSEUR
+  nom="Dupont"
+  matricule="PRO050380"
+}
+
+object Etu_STU050306 {
+  id="u-etu-1"
+  role=ETUDIANT
+  nom="Kamgain"
+  matricule="STU050306"
+}
+
+object Seance_CM_S1 {
+  id="s1"
+  ueId="ue-001"
+  profId="u-prof-1"
+  lieuId="L-1"
+  type=CM
+  jour="2025-11-10"
+  dateDebut="2025-11-10 08:00"
+  dateFin="2025-11-10 10:00"
+  dureeHeures=2
+  groupe="A"
+}
+
+object Seance_TP_S2 {
+  id="s2"
+  ueId="ue-001"
+  profId="u-prof-1"
+  lieuId="L-2"
+  type=TP
+  jour="2025-11-10"
+  dateDebut="2025-11-10 10:15"
+  dateFin="2025-11-10 12:15"
+  dureeHeures=2
+  groupe="B"
+}
+
+object CodePresence_S1 {
+  id="cp-s1"
+  seanceId="s1"
+  nonce="Nxyz"
+  expiresAt="2025-11-10 08:10"
+  consumed=true
+}
+
+object Presence_S1 {
+  id="p1"
+  etudiantId="u-etu-1"
+  seanceId="s1"
+  statut=PRESENT
+  heuresComptees=2
+  horodatage="2025-11-10 08:05"
+}
+
+UE_MATH101 -- Seance_CM_S1
+UE_MATH101 -- Seance_TP_S2
+Prof_PRO050380 -- Seance_CM_S1
+Prof_PRO050380 -- Seance_TP_S2
+Lieu_Auditoire -- Seance_CM_S1
+Lieu_Labo -- Seance_TP_S2
+Seance_CM_S1 -- CodePresence_S1
+Etu_STU050306 -- Presence_S1
+Seance_CM_S1 -- Presence_S1
+@enduml

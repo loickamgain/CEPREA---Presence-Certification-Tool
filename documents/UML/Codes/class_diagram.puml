@@ -1,0 +1,209 @@
+@startuml
+' ================== STYLE ==================
+skinparam backgroundColor white
+skinparam classBackgroundColor #F7F9FC
+skinparam classBorderColor #111
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam ArrowColor #111
+
+' ================== CLASSES DE BASE ==================
+class Utilisateur {
+  +id: UUID
+  +nom: String
+  +email: String <<unique>>
+  -passwordHash: String
+  +role: Role
+  +status: UserStatus
+  +dateNaissance: Date
+  +matricule: String <<unique>>  ' STU/PRO/SECR/ADMIN + ddmmyy
+  +createdAt: DateTime
+  +updatedAt: DateTime
+}
+
+enum Role {
+  ETUDIANT
+  PROFESSEUR
+  SECRETARIAT
+  ADMIN
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  REFUSED
+  SUSPENDED
+}
+
+class UE {
+  +id: UUID
+  +sigle: String <<unique>>
+  +nom: String
+  +nbHeures: Decimal
+  +credits: Integer
+}
+
+class Lieu {
+  +id: UUID
+  +nom: String
+  +capacite: Integer
+  +batiment: String
+}
+
+' ================== SEANCE & PRESENCE ==================
+class Seance {
+  +id: UUID
+  +ueId: UUID
+  +profId: UUID
+  +lieuId: UUID
+  +type: SeanceType
+  +jour: Date
+  +dateDebut: DateTime
+  +dateFin: DateTime
+  +dureeHeures: Decimal
+  +groupe: String
+}
+
+enum SeanceType {
+  CM
+  TP
+}
+
+class CodePresence {
+  +id: UUID
+  +seanceId: UUID
+  +ueId: UUID
+  +nonce: String
+  +signature: String
+  +expiresAt: DateTime
+  +consumed: Boolean
+  +consumedAt: DateTime
+  -- UNIQUE(seanceId, nonce)
+}
+
+class Presence {
+  +id: UUID
+  +etudiantId: UUID
+  +seanceId: UUID
+  +statut: PresenceStatut
+  +heuresComptees: Decimal
+  +horodatage: DateTime
+  -- UNIQUE(etudiantId, seanceId)
+}
+
+enum PresenceStatut {
+  PRESENT
+  EXCUSE_PARALLELE
+  ABSENT_JUSTIFIE
+  ABSENT_NON_JUSTIFIE
+}
+
+class JustificationDocument {
+  +id: UUID
+  +presenceId: UUID
+  +type: JustifType
+  +fichierRef: String
+  +intitule: String
+  +dateDepot: DateTime
+}
+
+enum JustifType {
+  MEDICAL
+  TRAIN_DELAY
+  OTHER
+}
+
+' ================== RAPPORT (corrigé avec associations) ==================
+class Rapport {
+  +id: UUID
+  +scope: String      ' UE / ETUDIANT / GLOBAL
+  +etudiantId: UUID   ' nullable si GLOBAL/UE
+  +ueId: UUID         ' nullable si GLOBAL/ETUDIANT
+  +periodeDebut: DateTime
+  +periodeFin: DateTime
+  +heuresInscrites: Decimal
+  +heuresSuivies: Decimal
+  +heuresExcuseesParallele: Decimal
+  +heuresAbsJustifiees: Decimal
+  +heuresAbsNonJustifiees: Decimal
+  +parTypeCM: JSON    ' agrégats CM
+  +parTypeTP: JSON    ' agrégats TP
+  +generatedBy: UUID  ' secrétariat/admin
+  +dateGeneration: DateTime
+}
+
+' ================== TABLES D'ASSOCIATION ==================
+class StudentUE {
+  +userId: UUID
+  +ueId: UUID
+  -- PK(userId, ueId)
+}
+
+class TeacherUE {
+  +userId: UUID
+  +ueId: UUID
+  -- PK(userId, ueId)
+}
+
+' ================== ASSOCIATIONS ==================
+UE "1" o-- "*" Seance
+Utilisateur "1" -- "*" Seance : professeur (profId)
+Lieu "1" o-- "*" Seance
+
+Seance "1" o-- "*" CodePresence
+Seance "1" o-- "*" Presence
+
+Utilisateur "1" o-- "*" Presence : etudiant
+Presence "1" o-- "0..1" JustificationDocument
+
+Utilisateur "1" o-- "*" StudentUE
+UE        "1" o-- "*" StudentUE
+
+Utilisateur "1" o-- "*" TeacherUE
+UE        "1" o-- "*" TeacherUE
+
+' ----- Associations ajoutées pour RAPPORT -----
+' Qui génère ? (secrétariat/admin)
+Utilisateur "1" o-- "*" Rapport : genere (generatedBy)
+
+' Rapport concernant un étudiant (optionnel)
+Utilisateur "1" o-- "*" Rapport : concerneEtudiant (etudiantId)
+
+' Rapport concernant une UE (optionnel)
+UE "1" o-- "*" Rapport : concerneUE (ueId)
+
+' Base de calcul : agrégation à partir des présences
+Presence "*" --> "*" Rapport : alimente/est_agrégée_dans
+
+' ================== NOTES (CONTRAINTES & REGLES) ==================
+note right of Seance
+- type ∈ {CM, TP} (exclusif)
+- jour = date(dateDebut) et dateDebut < dateFin
+- Conflits interdits (UE indifférente) :
+   * même profId : créneau chevauchant
+   * même lieuId : créneau chevauchant, même jour
+- Anti-doublon exact : UNIQUE(lieuId, dateDebut, dateFin)
+end note
+
+note right of CodePresence
+- Généré par séance (QR / code unique)
+- Anti-rejeu : consumed=true
+- Expiration : expiresAt
+end note
+
+note bottom of Presence
+- heuresComptees =
+   PRESENT / EXCUSE_PARALLELE : +duréeSéance
+   ABSENT_* : 0
+end note
+
+note right of Rapport
+- Généré par secrétariat/admin (generatedBy)
+- Périmètre :
+   * par étudiant (etudiantId) OU
+   * par UE (ueId) OU
+   * global (tous)
+- Champs d'agrégats calculés depuis Presence
+- Ventilation CM vs TP (parTypeCM / parTypeTP)
+end note
+@enduml

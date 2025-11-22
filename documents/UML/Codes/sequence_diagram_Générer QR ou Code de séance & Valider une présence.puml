@@ -1,0 +1,33 @@
+@startuml
+autonumber
+actor "Professeur" as PROF
+actor "Étudiant" as ETU
+participant "Client Prof" as W
+participant "Client Étudiant" as M
+participant "API CEPREA" as API
+database "BD" as DB
+collections "Signature/Secret" as SIGN
+
+== Générer code (par séance) ==
+PROF -> W : Ouvrir séance(sessionId)
+W -> API : generatePresenceCode(sessionId)
+API -> SIGN : sign({sessionId, ueId, nonce, exp})
+SIGN --> API : signature
+API -> DB : INSERT code_presence{sessionId, nonce, exp, sig, consumed=false}
+DB  --> API: OK
+API --> W : {qrImage, codeText, exp}
+
+== Valider présence ==
+ETU -> M : Scanner/Saisir code
+M -> API : validatePresence{sessionId, code}
+API -> DB : SELECT code_presence WHERE sessionId AND !consumed AND !expired
+DB  --> API: row / none
+alt Valide
+  API -> DB : INSERT presence{etudiantId, sessionId, statut=PRESENT, heures=duréeSéance}
+  API -> DB : UPDATE code_presence SET consumed=true
+  DB  --> API: OK
+  API --> M : 200 "Présence validée"
+else Invalide/Expiré/Consommé
+  API --> M : 400/409 "Code invalide"
+end
+@enduml

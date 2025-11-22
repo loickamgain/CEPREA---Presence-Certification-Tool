@@ -1,0 +1,157 @@
+@startuml
+' =============================================
+' Schéma EBD CEPREA - Diagramme relationnel
+' =============================================
+skinparam backgroundColor white
+skinparam entity {
+  BackgroundColor #F7F9FC
+  BorderColor #111
+}
+skinparam ArrowColor #111
+skinparam defaultFontName Arial
+
+' ========== TABLE users ==========
+entity "users" as users {
+  * matricule      : varchar   ' PK (STU/PRO/SECR/ADMIN + ddmmyy)
+  --
+  nom              : varchar
+  email            : varchar (UNIQUE)
+  password_hash    : varchar
+  role             : enum('ETUDIANT','PROFESSEUR','SECRETARIAT','ADMIN')
+  status           : enum('PENDING','ACTIVE','REFUSED','SUSPENDED')
+  date_naissance   : date
+  created_at       : datetime
+  updated_at       : datetime
+}
+
+' ========== TABLE ues ==========
+entity "ues" as ues {
+  * sigle     : varchar   ' PK
+  --
+  nom         : varchar
+  nb_heures   : decimal
+  credits     : int
+}
+
+' ========== TABLE locations (salles) ==========
+entity "locations" as locations {
+  * nom        : varchar   ' PK
+  --
+  capacite     : int
+  batiment     : varchar
+}
+
+' ========== TABLE sessions (séances CM/TP) ==========
+entity "sessions" as sessions {
+  * id             : UUID
+  --
+  ue_sigle         : varchar (FK -> ues.sigle)
+  prof_matricule   : varchar (FK -> users.matricule)
+  location_nom     : varchar (FK -> locations.nom)
+  session_type     : enum('CM','TP')
+  jour             : date
+  start_time       : datetime
+  end_time         : datetime
+  duree_heures     : decimal
+  groupe           : varchar (nullable)
+  --
+  ' UNIQUE(location_nom, start_time, end_time)
+}
+
+' ========== TABLE student_ues ==========
+entity "student_ues" as student_ues {
+  * user_matricule : varchar (FK -> users.matricule)
+  * ue_sigle       : varchar (FK -> ues.sigle)
+}
+
+' ========== TABLE teacher_ues ==========
+entity "teacher_ues" as teacher_ues {
+  * user_matricule : varchar (FK -> users.matricule)
+  * ue_sigle       : varchar (FK -> ues.sigle)
+}
+
+' ========== TABLE session_codes (QR / codes) ==========
+entity "session_codes" as session_codes {
+  * id            : UUID
+  --
+  session_id      : UUID (FK -> sessions)
+  ue_sigle        : varchar (FK -> ues.sigle)
+  nonce           : varchar
+  signature       : varchar
+  expires_at      : datetime
+  consumed        : boolean
+  consumed_at     : datetime (nullable)
+  --
+  ' UNIQUE(session_id, nonce)
+}
+
+' ========== TABLE presences ==========
+entity "presences" as presences {
+  * id                : UUID
+  --
+  student_matricule   : varchar (FK -> users.matricule)
+  session_id          : UUID (FK -> sessions)
+  status              : enum('PRESENT','EXCUSE_PARALLELE','ABSENT_JUSTIFIE','ABSENT_NON_JUSTIFIE')
+  heures_comptees     : decimal
+  horodatage          : datetime
+  --
+  ' UNIQUE(student_matricule, session_id)
+}
+
+' ========== TABLE justification_documents ==========
+entity "justification_documents" as justifs {
+  * id              : UUID
+  --
+  presence_id       : UUID (FK -> presences)
+  justif_type       : enum('MEDICAL','TRAIN_DELAY','OTHER')
+  fichier_ref       : varchar
+  intitule          : varchar
+  date_depot        : datetime
+}
+
+' ========== TABLE reports (rapports d'agrégats) ==========
+entity "reports" as reports {
+  * id                        : UUID
+  --
+  scope                      : varchar   ' UE / ETUDIANT / GLOBAL
+  student_matricule          : varchar (nullable, FK -> users.matricule)
+  ue_sigle                   : varchar (nullable, FK -> ues.sigle)
+  periode_debut              : datetime
+  periode_fin                : datetime
+  heures_inscrites           : decimal
+  heures_suivies             : decimal
+  heures_excusees_parallele  : decimal
+  heures_abs_justifiees      : decimal
+  heures_abs_non_justifiees  : decimal
+  par_type_cm                : json (nullable)
+  par_type_tp                : json (nullable)
+  generated_by               : varchar (FK -> users.matricule)
+  date_generation            : datetime
+}
+
+' =============================================
+'        RELATIONS (PK/FK)
+' =============================================
+
+users     ||--o{ sessions        : "1,N (prof -> séances)"
+ues       ||--o{ sessions        : "1,N (UE -> séances)"
+locations ||--o{ sessions        : "1,N (lieu -> séances)"
+
+users ||--o{ student_ues         : "1,N (étudiant)"
+ues   ||--o{ student_ues         : "1,N (UE)"
+
+users ||--o{ teacher_ues         : "1,N (prof)"
+ues   ||--o{ teacher_ues         : "1,N (UE)"
+
+sessions ||--o{ session_codes     : "1,N (séance -> codes)"
+ues      ||--o{ session_codes     : "1,N (UE liée au code)"
+
+users    ||--o{ presences         : "1,N (étudiant -> présences)"
+sessions ||--o{ presences         : "1,N (séance -> présences)"
+
+presences ||--o{ justifs          : "1,N (présence -> justifs)"
+
+users ||--o{ reports              : "1,N (généré par)"
+ues   ||--o{ reports              : "1,N (par UE)"
+
+@enduml

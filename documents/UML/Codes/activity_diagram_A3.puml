@@ -1,0 +1,17 @@
+@startuml
+title Activité A3: Excuse parallèle (chevauchement)
+skinparam activity {
+  BackgroundColor #F7F9FC
+  BorderColor #111
+  ArrowColor #111
+}
+start
+:Trigger = Présence validée pour S1;
+:Rechercher séances S2 chevauchant S1 (même étudiant);
+if (S2 trouvées ?) then (oui)
+  repeat
+    :Si absence sur S2 ->\nEXCUSE_PARALLELE + heures=durée(S2);
+  repeat while (S2 suivante) is (oui)
+endif
+stop
+@enduml

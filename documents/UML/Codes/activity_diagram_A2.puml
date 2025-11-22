@@ -1,0 +1,20 @@
+@startuml
+title Activité A2: Valider une présence
+skinparam activity {
+  BackgroundColor #F7F9FC
+  BorderColor #111
+  ArrowColor #111
+}
+start
+:Scanner QR / Saisir code;
+:Envoyer {sessionId, code};
+if (Code existe & non expiré & non consommé ?) then (oui)
+  :Créer Presence(statut=PRESENT, heures=durée séance);
+  :Marquer code consumed=true;
+  :200 "Présence validée";
+  stop
+else (non)
+  :400/409 "Code invalide/expiré/consommé";
+  stop
+endif
+@enduml

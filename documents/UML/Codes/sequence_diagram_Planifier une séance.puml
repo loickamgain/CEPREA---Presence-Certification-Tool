@@ -1,0 +1,26 @@
+@startuml
+autonumber
+actor "Professeur" as PROF
+participant "Client" as UI
+participant "API CEPREA" as API
+database "BD" as DB
+
+== Saisie ==
+PROF -> UI : Créer Séance
+UI -> API : createSession{ueId, type=CM|TP, lieuId, profId, jour, dateDebut, dateFin, groupe?}
+
+== Contrôles ==
+API -> API : vérifier dateDebut < dateFin ET jour = date(dateDebut)
+API -> DB  : checkConflitProf(profId, [dateDebut, dateFin])   ' toutes UE confondues
+DB  --> API: true/false
+API -> DB  : checkConflitLieu(lieuId, jour, [dateDebut, dateFin])  ' toutes UE confondues
+DB  --> API: true/false
+
+alt Conflit détecté
+  API --> UI : erreur "Conflit: salle indisponible (même jour, créneau chevauchant) ou professeur indisponible"
+else OK
+  API -> DB : INSERT seance(...)
+  DB  --> API: OK (sessionId)
+  API --> UI : 201 {sessionId}
+end
+@enduml

@@ -1,0 +1,24 @@
+@startuml
+autonumber
+actor "Utilisateur" as USER
+participant "Client (Web/Mobile)" as UI
+participant "API CEPREA" as API
+database "BD" as DB
+actor "Administrateur" as ADMIN
+
+== Création de compte ==
+USER -> UI : Formulaire (nom, email, dateNaissance, rôle souhaité)
+UI -> API : createUser(payload)
+API -> DB : INSERT user{status=PENDING, role_requested, ...}
+DB --> API : OK
+API --> UI : Accusé de réception
+
+== Validation du rôle ==
+ADMIN -> API : listPendingUsers()
+API -> DB : SELECT users WHERE status=PENDING
+DB --> API : rows
+ADMIN -> API : validateUser(userId, role)
+API -> DB : UPDATE user SET status=ACTIVE, role=role
+DB --> API : OK
+API --> ADMIN : Confirmation
+@enduml
