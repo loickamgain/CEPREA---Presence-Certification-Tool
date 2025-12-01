@@ -20,7 +20,7 @@
 
     "tailwindcss": "^4.1.17",
     "react-qr-code": "^2.0.13",
-    "lucide-react": "^0.554.0",
+    "lucide-react": "^0.555.0",
     "recharts": "^3.4.1",
     "clsx": "^2.1.1"
   },

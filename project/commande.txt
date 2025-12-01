@@ -1,0 +1,19 @@
+Étape 5 – Lancer le projet avec Docker
+Dans un terminal, à la RACINE de ton projet (là où il y a docker-compose.yml) :
+
+7.1. Première fois : build + run
+docker compose up --build
+Docker va télécharger mysql:8.0, adminer, python:3.12-slim
+Il va construire l’image backend
+Puis lancer api, db, adminer
+Tu verras les logs de tout s’afficher dans le terminal.
+
+7.2. Lancer ensuite (sans rebuild)
+Pour les fois suivantes, si tu n’as pas modifié les Dockerfile :
+-docker compose up
+
+Pour lancer en arrière-plan (détaché) :
+-docker compose up -d
+
+Pour arrêter :
+-docker compose down
