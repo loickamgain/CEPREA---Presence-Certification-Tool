@@ -68,24 +68,31 @@ class UserMini(BaseModel):
 # =====================================================
 
 class UEBase(BaseModel):
-    sigle: str
+    code: str
     nom: str
-    nb_heures: Optional[float] = None
     credits: Optional[int] = None
+    bloc: Optional[int] = None
+    quadri: Optional[int] = None
+    nb_heures_cm: Optional[float] = None
+    nb_heures_tp: Optional[float] = None
 
 
 class UECreate(BaseModel):
-    sigle: str
+    code: str
     nom: str
-    nb_heures: Optional[float] = None
     credits: Optional[int] = None
-
+    bloc: Optional[int] = None
+    quadri: Optional[int] = None
+    nb_heures_cm: Optional[float] = None
+    nb_heures_tp: Optional[float] = None
 
 class UEUpdate(BaseModel):
     nom: Optional[str] = None
-    nb_heures: Optional[float] = None
     credits: Optional[int] = None
-
+    bloc: Optional[int] = None
+    quadri: Optional[int] = None
+    nb_heures_cm: Optional[float] = None
+    nb_heures_tp: Optional[float] = None
 
 class UEOut(UEBase):
     class Config:
@@ -123,7 +130,7 @@ class LocationOut(LocationBase):
 # =====================================================
 
 class SessionBase(BaseModel):
-    ue_sigle: str
+    ue_code: str
     prof_matricule: str
     location_nom: str
     session_type: SessionTypeEnum
@@ -135,7 +142,7 @@ class SessionBase(BaseModel):
 
 
 class SessionCreate(BaseModel):
-    ue_sigle: str
+    ue_code: str
     prof_matricule: str
     location_nom: str
     session_type: SessionTypeEnum
@@ -147,7 +154,7 @@ class SessionCreate(BaseModel):
 
 
 class SessionUpdate(BaseModel):
-    ue_sigle: Optional[str] = None
+    ue_code: Optional[str] = None
     prof_matricule: Optional[str] = None
     location_nom: Optional[str] = None
     session_type: Optional[SessionTypeEnum] = None
@@ -175,7 +182,7 @@ class SessionOut(SessionBase):
 
 class StudentUEBase(BaseModel):
     user_matricule: str
-    ue_sigle: str
+    ue_code: str
 
 
 class StudentUECreate(StudentUEBase):
@@ -189,7 +196,7 @@ class StudentUEOut(StudentUEBase):
 
 class TeacherUEBase(BaseModel):
     user_matricule: str
-    ue_sigle: str
+    ue_code: str
 
 
 class TeacherUECreate(TeacherUEBase):
@@ -207,7 +214,7 @@ class TeacherUEOut(TeacherUEBase):
 
 class SessionCodeBase(BaseModel):
     session_id: str
-    ue_sigle: str
+    ue_code: str
     nonce: str
     signature: str
     expires_at: datetime
@@ -217,7 +224,7 @@ class SessionCodeBase(BaseModel):
 
 class SessionCodeCreate(BaseModel):
     session_id: str
-    ue_sigle: str
+    ue_code: str
     nonce: str
     signature: str
     expires_at: datetime
@@ -302,7 +309,7 @@ class JustificationDocumentOut(JustificationDocumentBase):
 class ReportBase(BaseModel):
     scope: str  # 'UE' / 'ETUDIANT' / 'GLOBAL'
     student_matricule: Optional[str] = None
-    ue_sigle: Optional[str] = None
+    ue_code: Optional[str] = None
 
     periode_debut: datetime
     periode_fin: datetime
@@ -323,7 +330,7 @@ class ReportBase(BaseModel):
 class ReportCreate(BaseModel):
     scope: str
     student_matricule: Optional[str] = None
-    ue_sigle: Optional[str] = None
+    ue_code: Optional[str] = None
     periode_debut: datetime
     periode_fin: datetime
 

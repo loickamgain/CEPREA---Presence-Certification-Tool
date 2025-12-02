@@ -13,8 +13,8 @@ from sqlalchemy import (
     Numeric,
     ForeignKey,
     UniqueConstraint,
-    JSON,
 )
+from sqlalchemy.dialects.mysql import JSON
 from sqlalchemy.orm import declarative_base, relationship
 
 Base = declarative_base()
@@ -49,7 +49,7 @@ class SessionTypeEnum(str, enum.Enum):
 class PresenceStatusEnum(str, enum.Enum):
     PRESENT = "PRESENT"
     EXCUSE_PARALLELE = "EXCUSE_PARALLELE"
-    ABSENCE_JUSTIFIEE = "ABSENCE_JUSTIFIE"
+    ABSENCE_JUSTIFIEE = "ABSENCE_JUSTIFIEE"
     ABSENCE_NON_JUSTIFIEE = "ABSENCE_NON_JUSTIFIEE"
 
 
@@ -93,10 +93,13 @@ class User(Base):
 class UE(Base):
     __tablename__ = "ues"
 
-    sigle = Column(String(20), primary_key=True)  # PK
+    code = Column(String(20), primary_key=True)  # PK
     nom = Column(String(255), nullable=False)
-    nb_heures = Column(Numeric(5, 2), nullable=True)   # decimal
     credits = Column(Integer, nullable=True)
+    bloc = Column(Integer, nullable=True)
+    quadri = Column(Integer, nullable=True)
+    nb_heures_cm = Column(Numeric(5, 2), nullable=True)   # decimal
+    nb_heures_tp = Column(Numeric(5, 2), nullable=True)   # decimal
 
     # Relations
     sessions = relationship("Session", back_populates="ue")
@@ -131,12 +134,12 @@ class Session(Base):
     __tablename__ = "sessions"
 
     # Dans l'UML : id : UUID
-    # On mappe sur String(36) (format UUID texte)
-    id = Column(String(36), primary_key=True)
+    # On mappe sur String(10) (format UUID texte)
+    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
 
-    ue_sigle = Column(String(20), ForeignKey("ues.sigle"), nullable=False)
+    ue_code = Column(String(20), ForeignKey("ues.code"), nullable=False)
     prof_matricule = Column(String(30), ForeignKey("users.matricule"), nullable=False)
-    location_nom = Column(String(100), ForeignKey("locations.nom"), nullable=False)
+    location_nom = Column(String(100), ForeignKey("locations.nom"), nullable=True)
 
     session_type = Column(Enum(SessionTypeEnum), nullable=False)
     jour = Column(Date, nullable=False)
@@ -171,7 +174,7 @@ class StudentUE(Base):
     __tablename__ = "student_ues"
 
     user_matricule = Column(String(30), ForeignKey("users.matricule"), primary_key=True)
-    ue_sigle = Column(String(20), ForeignKey("ues.sigle"), primary_key=True)
+    ue_code = Column(String(20), ForeignKey("ues.code"), primary_key=True)
 
     # Relations
     student = relationship("User", back_populates="student_ues")
@@ -186,7 +189,7 @@ class TeacherUE(Base):
     __tablename__ = "teacher_ues"
 
     user_matricule = Column(String(30), ForeignKey("users.matricule"), primary_key=True)
-    ue_sigle = Column(String(20), ForeignKey("ues.sigle"), primary_key=True)
+    ue_code = Column(String(20), ForeignKey("ues.code"), primary_key=True)
 
     # Relations
     teacher = relationship("User", back_populates="teacher_ues")
@@ -203,7 +206,7 @@ class SessionCode(Base):
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))  # UUID
 
     session_id = Column(String(36), ForeignKey("sessions.id"), nullable=False)
-    ue_sigle = Column(String(20), ForeignKey("ues.sigle"), nullable=False)
+    ue_code = Column(String(20), ForeignKey("ues.code"), nullable=False)
 
     nonce = Column(String(255), nullable=False)
     signature = Column(String(255), nullable=False)
@@ -286,7 +289,7 @@ class Report(Base):
     scope = Column(String(50), nullable=False)  # 'UE' / 'ETUDIANT' / 'GLOBAL'
 
     student_matricule = Column(String(30), ForeignKey("users.matricule"), nullable=True)
-    ue_sigle = Column(String(20), ForeignKey("ues.sigle"), nullable=True)
+    ue_code = Column(String(20), ForeignKey("ues.code"), nullable=True)
 
     periode_debut = Column(DateTime, nullable=False)
     periode_fin = Column(DateTime, nullable=False)
