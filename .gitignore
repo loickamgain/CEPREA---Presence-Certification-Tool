@@ -4,43 +4,31 @@
 # ================================
 
 # -------- PYTHON / FASTAPI --------
-venv/
-.env
-.env.local
-__pycache__/
+project/backend/venv/
+project/backend/.env
+project/backend/__pycache__/
 *.pyc
 *.pyo
 *.pyd
-*.db
-*.sqlite3
-instance/
-*.log
 
 # Pytest
 .pytest_cache/
 .cache/
 
 # -------- NODE / REACT / REACT NATIVE --------
-node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-package-lock.json
+project/frontend_web/node_modules/
+project/frontend_mobile/node_modules/
+project/frontend_mobile/.expo/
+project/frontend_mobile/.expo-shared/
+project/frontend_mobile/.gradle/
+project/frontend_mobile/.idea/
+project/frontend_mobile/.android/
+project/frontend_mobile/.ios/
 
 # React build
-build/
-dist/
-.next/
-.expo/
-.expo-shared/
-.android/
-.ios/
-
-# Metro bundler cache (React Native)
-.expo/
-.expo-shared/
-.gradle/
-.idea/
+project/frontend_web/dist/
+project/frontend_web/build/
+project/frontend_web/.next/
 
 # -------- EDITORS / SYSTEM --------
 .vscode/
@@ -59,17 +47,7 @@ $RECYCLE.BIN/
 ~$*.xlsx
 
 # -------- PROJECT SPECIFIC --------
-# Temporary gantt file that breaks Git
 planning/~$gantt.xlsx
-
-# Ignore secret/backend generated files
-project/backend/__pycache__/
-project/backend/.env
-project/backend/local_settings.py
-
-# Ignore compiled frontend mobile/web
-project/frontend-web/node_modules/
-project/frontend-mobile/node_modules/
 
 # Ignore MySQL dump files
 *.sql
@@ -79,4 +57,3 @@ project/frontend-mobile/node_modules/
 logs/
 *.log
 *.pid
-

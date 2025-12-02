@@ -1,4 +1,3 @@
-# models.py
 from datetime import datetime, timezone
 import enum
 import uuid

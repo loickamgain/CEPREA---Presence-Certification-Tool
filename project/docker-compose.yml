@@ -44,8 +44,10 @@ services:
 
   frontend_web:
     build: ./frontend_web
-    container_name: ceprea_front_web
+    container_name: ceprea_frontend_web
     restart: unless-stopped
+    working_dir: /app
+    command: ["npm", "run", "start"]
     ports:
       - "3000:3000"
     volumes:

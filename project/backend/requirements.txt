@@ -1,5 +1,5 @@
 # ============================
-# 🚀 API & Serveur
+# API & Serveur
 # ============================
 fastapi==0.123.0
 starlette==0.50.0
@@ -10,7 +10,7 @@ httptools==0.7.1
 websockets==15.0.1
 
 # ============================
-# 🗄️ Base de données & ORM
+# Base de données et ORM
 # ============================
 SQLAlchemy==2.0.44
 alembic==1.17.2
@@ -20,7 +20,7 @@ aiomysql
 python-dotenv==1.2.1        # Variables d'environnement
 
 # ============================
-# 📦 Schémas & Validation
+# Schémas et  Validation
 # ============================
 pydantic==2.12.4
 pydantic_core==2.41.5
@@ -30,7 +30,7 @@ email-validator==2.3.0
 annotated-types==0.7.0
 
 # ============================
-# 🔐 Authentification / Sécurité
+# Authentification / Sécurité
 # ============================
 passlib[bcrypt]==1.7.4
 bcrypt==5.0.0
@@ -39,13 +39,13 @@ cryptography==46.0.3
 python-multipart==0.0.20
 
 # ============================
-# 🧾 QR Codes & Images
+# QR Codes et Images
 # ============================
 qrcode==8.2
 Pillow==12.0.0
 
 # ============================
-# 🧪 Tests
+# Tests
 # ============================
 pytest==9.0.1
 pytest-asyncio==1.3.0
@@ -55,7 +55,7 @@ sniffio==1.3.1
 httpcore==1.0.9
 
 # ============================
-# 📝 Documentation (optionnel)
+# Documentation (optionnel)
 # ============================
 sphinx==9.0.0
 alabaster==1.0.0
@@ -79,13 +79,13 @@ Markdown==3.10
 ghp-import==2.1.0
 
 # ============================
-# 🪵 Logging
+# Logging
 # ============================
 loguru==0.7.3
 win32_setctime==1.2.0
 
 # ============================
-# 🧰 Utilitaires
+# Utilitaires
 # ============================
 requests==2.32.5
 urllib3==2.5.0
@@ -97,7 +97,7 @@ typing-inspection==0.4.2
 roman-numerals-py==3.1.0
 
 # ============================
-# 🎨 Qualité de code (optionnel)
+# Qualité de code (optionnel)
 # ============================
 black==25.11.0
 isort==7.0.0
@@ -112,7 +112,7 @@ platformdirs==4.5.0
 colorama==0.4.6
 
 # ============================
-# 🔧 Dépendances techniques secondaires
+# Dépendances techniques secondaires
 # ============================
 click==8.3.1
 cffi==2.0.0
@@ -127,8 +127,7 @@ watchdog==6.0.0
 watchfiles==1.1.1
 
 # ============================
-# ❓ Inutiles / très optionnels
-# (Garde si tu sais pourquoi tu les veux)
+# Inutiles / très optionnels
 # ============================
 annotated-doc==0.0.4
 backrefs==6.1
@@ -137,4 +136,3 @@ imagesize==1.4.1
 Jinja2==3.1.6
 MarkupSafe==3.0.3
 Pygments==2.19.2
-qthelp==2.0.0

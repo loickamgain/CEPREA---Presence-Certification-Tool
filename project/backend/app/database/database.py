@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import (
     async_sessionmaker,
 )
 
-from schema.models import Base  # modèles avec Base = declarative_base()
+from app.schema.models import Base  # modèles avec Base = declarative_base()
 
 
 # =====================================================

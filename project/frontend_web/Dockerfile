@@ -1,7 +1,7 @@
 # -----------------------------
 #  Image Node légère
 # -----------------------------
-FROM node:20-alpin
+FROM node:20-alpine
 
 # Dossier de travail
 WORKDIR /app
