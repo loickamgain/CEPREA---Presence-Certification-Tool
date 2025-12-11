@@ -74,7 +74,7 @@ class User(Base):
     status = Column(Enum(UserStatusEnum), nullable=False, default=UserStatusEnum.PENDING)
     date_naissance = Column(Date, nullable=True)
     created_at = Column(DateTime, default=utcnow, nullable=False)
-    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=True)
 
     # Relations
     sessions_enseignees = relationship("Session", back_populates="professeur", foreign_keys="Session.prof_matricule")
@@ -96,7 +96,7 @@ class UE(Base):
     code = Column(String(20), primary_key=True)  # PK
     nom = Column(String(255), nullable=False)
     credits = Column(Integer, nullable=True)
-    bloc = Column(Integer, nullable=True)
+    bloc = Column(String(20), nullable=True)
     quadri = Column(Integer, nullable=True)
     nb_heures_cm = Column(Numeric(5, 2), nullable=True)   # decimal
     nb_heures_tp = Column(Numeric(5, 2), nullable=True)   # decimal

@@ -20,6 +20,7 @@ from .models import (
 class UserBase(BaseModel):
     matricule: str
     nom: str
+    prenom: str
     email: str
     role: RoleEnum
     status: UserStatusEnum
@@ -29,14 +30,28 @@ class UserBase(BaseModel):
 class UserCreate(BaseModel):
     matricule: str
     nom: str
+    prenom: str
     email: str
     password: str  # mot de passe en clair côté API, hashé ensuite dans le backend
     role: RoleEnum
     date_naissance: Optional[date] = None
 
+class UserRegister(BaseModel):
+    """
+    Inscription 'publique' à la plateforme :
+    - l'utilisateur fournit nom, prénom, date de naissance, rôle, mot de passe
+    - le backend génère matricule + email
+    """
+    nom: str              # nom de famille (ex: "KAMGAIN MEUPIAP")
+    prenom: str           # prénom(s) (ex: "Loic Franck")
+    date_naissance: date
+    role: RoleEnum
+    password: str         # en clair, sera hashé côté backend
+
 
 class UserUpdate(BaseModel):
     nom: Optional[str] = None
+    prenom: Optional[str] = None
     email: Optional[str] = None
     password: Optional[str] = None
     role: Optional[RoleEnum] = None
@@ -56,6 +71,7 @@ class UserOut(UserBase):
 class UserMini(BaseModel):
     matricule: str
     nom: str
+    prenom: str
     email: str
     role: RoleEnum
 

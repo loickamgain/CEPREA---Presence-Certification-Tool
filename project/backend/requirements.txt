@@ -1,7 +1,7 @@
 # ============================
 # API & Serveur
 # ============================
-fastapi==0.123.0
+fastapi==0.124.0
 starlette==0.50.0
 uvicorn[standard]==0.38.0
 anyio==4.11.0
@@ -95,6 +95,7 @@ python-dateutil==2.9.0.post0
 packaging==25.0
 typing-inspection==0.4.2
 roman-numerals-py==3.1.0
+icalendar==6.3.2
 
 # ============================
 # Qualité de code (optionnel)
