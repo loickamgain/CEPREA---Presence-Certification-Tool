@@ -68,6 +68,7 @@ class User(Base):
 
     matricule = Column(String(30), primary_key=True)  # PK
     nom = Column(String(100), nullable=False)
+    prenom = Column(String(100), nullable=False)
     email = Column(String(150), unique=True, nullable=False, index=True)
     password_hash = Column(String(255), nullable=False)
     role = Column(Enum(RoleEnum), nullable=False)

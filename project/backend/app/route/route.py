@@ -1,23 +1,29 @@
 # app/route/route.py
+"""
+Router global qui agrège toutes les routes métier de l'API CEPREA.
+"""
+
 from fastapi import APIRouter
 
-from .users import router as users_router
-from .ues import router as ues_router
-from .locations import router as locations_router
-from .sessions import router as sessions_router
-from .session_codes import router as session_codes_router
-from .presences import router as presences_router
-from .justifications import router as justifications_router
-from .reports import router as reports_router
+from .auth import router as auth_router
+from .student import router as student_router
+from .professor import router as professor_router
+from .secretariat import router as secretariat_router
+from .admin import router as admin_router
 
 router = APIRouter()
 
-# Chaque sous-router a déjà son prefix (ex: "/users", "/ues", etc.)
-router.include_router(users_router)
-router.include_router(ues_router)
-router.include_router(locations_router)
-router.include_router(sessions_router)
-router.include_router(session_codes_router)
-router.include_router(presences_router)
-router.include_router(justifications_router)
-router.include_router(reports_router)
+# Auth (login / me)
+router.include_router(auth_router, prefix="/auth", tags=["auth"])
+
+# Étudiant
+router.include_router(student_router, prefix="/student", tags=["student"])
+
+# Professeur
+router.include_router(professor_router, prefix="/professor", tags=["professor"])
+
+# Secrétariat
+router.include_router(secretariat_router, prefix="/secretariat", tags=["secretariat"])
+
+# Administrateur
+router.include_router(admin_router, prefix="/admin", tags=["admin"])

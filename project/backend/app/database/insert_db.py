@@ -1,6 +1,6 @@
 """
 Script d'initialisation de la base CEPREA :
-
+  0) Insertion de l'administrateur (User ADMIN180302)
   1) Insertion des UEs (matières) dans la table 'ues'
   2) Import des calendriers ADE (.ics) pour créer :
        - locations (salles)
@@ -18,7 +18,7 @@ Script d'initialisation de la base CEPREA :
 import logging       # pour logguer les opérations (info, warning, erreur)
 import os            # pour vérifier l'existence des fichiers ICS
 import re            # pour utiliser des expressions régulières sur les codes UE
-from datetime import datetime   # pour manipuler les dates et heures
+from datetime import datetime, date  # pour manipuler les dates et heures
 from typing import List, Tuple, Optional  # annotations de type (lisibilité)
 from pathlib import Path  # pour gérer les chemins de fichiers
 
@@ -28,11 +28,13 @@ from zoneinfo import ZoneInfo   # pour gérer le fuseau horaire (Europe/Brussels
 # Librairies externes
 # =========================
 from icalendar import Calendar  # pour parser les fichiers .ics (pip install icalendar)
+from passlib.hash import bcrypt  # pour hasher le mot de passe admin
 
 # =========================
 # SQLAlchemy (ORM)
 # =========================
 from sqlalchemy.orm import Session  # objet Session pour manipuler la BDD
+from sqlalchemy import or_          # pour faire des filtres OR dans les requêtes
 
 # =========================
 # Modèles applicatifs
@@ -45,6 +47,7 @@ from app.schema.models import (
     User,               # table des utilisateurs (dont professeurs)
     RoleEnum,           # énumération des rôles (ETUDIANT, PROFESSEUR, etc.)
     SessionTypeEnum,    # énumération du type de session (CM / TP)
+    UserStatusEnum,     # énumération du statut utilisateur (PENDING, ACTIVE, ...)
 )
 from app.database.database import engine  # moteur SQLAlchemy connecté à MySQL
 
@@ -69,6 +72,81 @@ TZ_BRUSSELS = ZoneInfo("Europe/Brussels")
 #   - INFOM112
 # => 4 à 6 lettres majuscules + 3 chiffres
 UE_CODE_RE = re.compile(r"\b([A-Z]{4,6}\d{3})\b")
+
+
+# =====================================================================
+# 0. Insertion de l'administrateur
+# =====================================================================
+def insert_admin(session: Session) -> None:
+    """
+    Crée un utilisateur ADMIN s'il n'existe pas déjà.
+
+    Admin souhaité :
+      - matricule : ADMIN180302 (ADMIN + JJMMYY de la date de naissance)
+      - date_naissance : 18/03/2002
+      - nom : "KAMGAIN MEUPIAP"
+      - prenom : "Loic Franck"
+      - email : "lkamgain@admin.ceprea.be"
+      - role : ADMIN
+      - status : ACTIVE
+    """
+    # Définition des données de l’admin
+    admin_date_naissance = date(2002, 3, 18)
+    admin_matricule = "ADMIN" + admin_date_naissance.strftime("%d%m%y")  # ADMIN180302
+
+    admin_nom = "KAMGAIN MEUPIAP"
+    admin_prenom = "Loic Franck"
+    admin_email = "lkamgain@admin.ceprea.be"
+    admin_password_clair = "admin1234*"  # mot de passe en clair (sera hashé)
+
+    # Hashage du mot de passe
+    admin_password_hash = bcrypt.hash(admin_password_clair)
+
+    # Vérifier si un utilisateur avec ce matricule OU cet email existe déjà
+    existing = (
+        session.query(User)
+        .filter(
+            or_(
+                User.matricule == admin_matricule,
+                User.email == admin_email,
+            )
+        )
+        .first()
+    )
+
+    if existing:
+        logger.warning(
+            f"[ADMIN] Un utilisateur existe déjà avec matricule/email "
+            f"(matricule={existing.matricule}, email={existing.email})."
+        )
+        # Vérification minimale de cohérence
+        assert existing.role == RoleEnum.ADMIN, \
+            "L'utilisateur existant n'a pas le rôle ADMIN (incohérence de données)."
+        return
+
+    # Création de l'objet User pour l'admin
+    admin_user = User(
+        matricule=admin_matricule,
+        nom=admin_nom,
+        prenom=admin_prenom,
+        email=admin_email,
+        password_hash=admin_password_hash,
+        role=RoleEnum.ADMIN,
+        status=UserStatusEnum.ACTIVE,
+        date_naissance=admin_date_naissance,
+    )
+
+    # Assertions pré-insertion (sanity checks)
+    assert admin_user.date_naissance == admin_date_naissance
+    assert admin_user.role == RoleEnum.ADMIN
+    assert admin_user.status == UserStatusEnum.ACTIVE
+
+    # Ajout à la session (sera commit avec le reste dans main())
+    session.add(admin_user)
+    logger.info(
+        f"[ADMIN] Administrateur ajouté à la session : "
+        f"matricule={admin_matricule}, email={admin_email}"
+    )
 
 
 # =====================================================================
@@ -1013,14 +1091,17 @@ def main() -> None:
     # Création d'une session SQLAlchemy liée au moteur (MySQL)
     with Session(engine) as session:
         try:
-            # Étape 1 : insertion des UEs
+            # Étape 1 : insertion de l'admin 
+            insert_admin(session)
+            
+            # Étape 2 : insertion des UEs
             insert_ues(session)
 
             # On flush les UEs pour s'assurer qu'elles existent bien en BDD
             # avant de traiter les ICS (qui doivent les référencer).
             session.flush()
 
-            # Étape 2 : import des calendriers ADE
+            # Étape 3 : import des calendriers ADE
             for ics_path in ics_files:
                 import_ics_file(session, ics_path)
 
