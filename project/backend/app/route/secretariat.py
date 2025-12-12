@@ -78,6 +78,8 @@ router = APIRouter()
 # 1. CRUD UEs
 # ============================================================
 
+"""Routes pour la gestion des UEs par le secrétariat."""
+
 @router.post("/ues", response_model=UEOut, tags=["secretariat"])
 async def create_ue(
     payload: UECreate,
