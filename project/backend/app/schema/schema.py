@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Optional, List, Dict, Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 
 from .models import (
     RoleEnum,
@@ -63,8 +63,8 @@ class UserOut(UserBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 # Version allégée pour imbriquer dans d'autres schémas
@@ -75,8 +75,8 @@ class UserMini(BaseModel):
     email: str
     role: RoleEnum
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 # =====================================================
@@ -111,8 +111,8 @@ class UEUpdate(BaseModel):
     nb_heures_tp: Optional[float] = None
 
 class UEOut(UEBase):
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 # =====================================================
@@ -137,8 +137,8 @@ class LocationUpdate(BaseModel):
 
 
 class LocationOut(LocationBase):
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 # =====================================================
@@ -188,8 +188,8 @@ class SessionOut(SessionBase):
     # professeur: Optional[UserMini] = None
     # location: Optional[LocationOut] = None
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 # =====================================================
@@ -206,8 +206,8 @@ class StudentUECreate(StudentUEBase):
 
 
 class StudentUEOut(StudentUEBase):
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 class TeacherUEBase(BaseModel):
@@ -220,8 +220,8 @@ class TeacherUECreate(TeacherUEBase):
 
 
 class TeacherUEOut(TeacherUEBase):
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 # =====================================================
@@ -249,8 +249,8 @@ class SessionCodeCreate(BaseModel):
 class SessionCodeOut(SessionCodeBase):
     id: str
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 # =====================================================
@@ -283,16 +283,16 @@ class PresenceUpdate(BaseModel):
 class PresenceOut(PresenceBase):
     id: str
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 # Version pour un étudiant qui consulte l’historique
 class PresenceWithSession(PresenceOut):
     session: Optional[SessionOut] = None
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 # =====================================================
@@ -317,8 +317,8 @@ class JustificationDocumentCreate(BaseModel):
 class JustificationDocumentOut(JustificationDocumentBase):
     id: str
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 
 # =====================================================
@@ -357,8 +357,8 @@ class ReportCreate(BaseModel):
 class ReportOut(ReportBase):
     id: str
 
-    class Config:
-        orm_mode = True
+    model_config = ConfigDict(from_attributes=True)
+
 
 # ============================================================
 # Modèles Pydantic spécifiques au module étudiant
