@@ -12,7 +12,7 @@ from typing import Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
-from passlib.hash import bcrypt
+from passlib.hash import pbkdf2_sha256
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -72,8 +72,7 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
     """
     assert isinstance(plain_password, str) and plain_password, "plain_password doit être une chaîne non vide"
     assert isinstance(password_hash, str) and password_hash, "password_hash doit être une chaîne non vide"
-    return bcrypt.verify(plain_password, password_hash)
-
+    return pbkdf2_sha256.verify(plain_password, password_hash)
 
 def get_password_hash(password: str) -> str:
     """
@@ -83,7 +82,7 @@ def get_password_hash(password: str) -> str:
       - le mot de passe doit être une chaîne non vide.
     """
     assert isinstance(password, str) and password, "password doit être une chaîne non vide"
-    return bcrypt.hash(password)
+    return pbkdf2_sha256.hash(password)
 
 
 # =====================================================

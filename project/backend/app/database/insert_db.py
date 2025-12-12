@@ -28,7 +28,7 @@ from zoneinfo import ZoneInfo   # pour gérer le fuseau horaire (Europe/Brussels
 # Librairies externes
 # =========================
 from icalendar import Calendar  # pour parser les fichiers .ics (pip install icalendar)
-from passlib.hash import bcrypt  # pour hasher le mot de passe admin
+from passlib.hash import pbkdf2_sha256 as bcrypt # pour hasher le mot de passe admin
 
 # =========================
 # SQLAlchemy (ORM)
@@ -77,6 +77,9 @@ UE_CODE_RE = re.compile(r"\b([A-Z]{4,6}\d{3})\b")
 # =====================================================================
 # 0. Insertion de l'administrateur
 # =====================================================================
+
+MAX_BCRYPT_BYTES = 72  # limite technique de bcrypt (72 octets maximum)
+
 def insert_admin(session: Session) -> None:
     """
     Crée un utilisateur ADMIN s'il n'existe pas déjà.
@@ -98,6 +101,13 @@ def insert_admin(session: Session) -> None:
     admin_prenom = "Loic Franck"
     admin_email = "lkamgain@admin.ceprea.be"
     admin_password_clair = "admin1234*"  # mot de passe en clair (sera hashé)
+
+    # Vérification de la limite bcrypt : 72 OCTETS maximum en UTF-8
+    password_bytes = admin_password_clair.encode("utf-8")
+    assert (
+        len(password_bytes) <= MAX_BCRYPT_BYTES
+    ), f"Mot de passe admin trop long pour bcrypt ({len(password_bytes)} bytes > 72)."
+
 
     # Hashage du mot de passe
     admin_password_hash = bcrypt.hash(admin_password_clair)
