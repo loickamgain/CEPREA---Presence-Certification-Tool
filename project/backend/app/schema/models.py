@@ -139,7 +139,7 @@ class Session(Base):
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
 
     ue_code = Column(String(20), ForeignKey("ues.code"), nullable=False)
-    prof_matricule = Column(String(30), ForeignKey("users.matricule"), nullable=False)
+    prof_matricule = Column(String(30), ForeignKey("users.matricule"), nullable=True)
     location_nom = Column(String(100), ForeignKey("locations.nom"), nullable=True)
 
     session_type = Column(Enum(SessionTypeEnum), nullable=False)
@@ -151,6 +151,7 @@ class Session(Base):
 
     __table_args__ = (
         UniqueConstraint(
+            "ue_code",
             "location_nom",
             "start_time",
             "end_time",

@@ -5,7 +5,6 @@ Script d'initialisation de la base CEPREA :
   2) Import des calendriers ADE (.ics) pour créer :
        - locations (salles)
        - sessions (créneaux de cours)
-       - teacher_ues (liens prof-UE)
        - bloc (String) des UEs (si encore vide)
 
 À lancer depuis la racine du backend avec :
@@ -43,7 +42,6 @@ from app.schema.models import (
     UE,                 # table des Unités d'enseignement (matières)
     Location,           # table des salles
     Session as SessionModel,  # table des sessions de cours (renommée pour éviter conflit avec sqlalchemy.orm.Session)
-    TeacherUE,          # table des liens prof-UE
     User,               # table des utilisateurs (dont professeurs)
     RoleEnum,           # énumération des rôles (ETUDIANT, PROFESSEUR, etc.)
     SessionTypeEnum,    # énumération du type de session (CM / TP)
@@ -71,7 +69,8 @@ TZ_BRUSSELS = ZoneInfo("Europe/Brussels")
 #   - IHDCM031
 #   - INFOM112
 # => 4 à 6 lettres majuscules + 3 chiffres
-UE_CODE_RE = re.compile(r"\b([A-Z]{4,6}\d{3})\b")
+UE_CODE_RE = re.compile(r"\b([A-Z]{4,8}\d{3}(?:_[A-Z0-9]+)?)\b")
+
 
 
 # =====================================================================
@@ -578,7 +577,7 @@ def extract_group(lines: List[str]) -> Optional[str]:
     return candidates[0]
 
 
-def extract_ue_code_and_line(lines: List[str]) -> Tuple[Optional[str], Optional[str]]:
+def extract_ue_code(lines: List[str]) -> Optional[str]:
     """
     Parcourt les lignes de DESCRIPTION à la recherche d'un code UE.
 
@@ -592,58 +591,11 @@ def extract_ue_code_and_line(lines: List[str]) -> Tuple[Optional[str], Optional[
     """
     for line in lines:
         compact = line.replace(" ", "")
-        m = UE_CODE_RE.search(compact)
+        m = UE_CODE_RE.search(compact.upper())
         if m:
             code = m.group(1)
-            return code, line.strip()
-    return None, None
-
-
-def extract_teacher_names(lines: List[str]) -> List[str]:
-    """
-    Extrait la liste des noms de profs à partir des lignes de DESCRIPTION.
-
-    On élimine :
-      - les lignes de métadonnées ADE (contenant "EXPORT", "UNITÉ D'ENSEIGNEMENT...")
-      - les lignes de groupe / bloc (BLOC, MA60, Groupe Bioinfo)
-      - les identifiants numériques ADE (ex. 1636362773098)
-      - la ligne contenant le code UE (déjà prise en compte par ailleurs)
-
-    Ce qui reste est supposé être des noms de professeurs.
-    """
-    teachers: List[str] = []
-
-    for line in lines:
-        l = line.strip()
-        if not l:
-            continue
-
-        upper = l.upper()
-
-        # Métadonnées à ignorer
-        if "EXPORT" in upper:
-            continue
-        if "UNITÉ D'ENSEIGNEMENT SUPPLÉMENTAIRE".upper() in upper:
-            continue
-
-        # Lignes de groupe / bloc à ignorer
-        if "BLOC" in upper or "MA60" in upper or "GROUPE" in upper:
-            continue
-
-        # ID numérique ADE (tombe souvent sur une seule ligne, ex. 1636362773098)
-        # On ignore si on voit des chiffres et que ce n'est pas un code UE
-        if any(ch.isdigit() for ch in l) and not UE_CODE_RE.search(l.replace(" ", "")):
-            continue
-
-        # Lignes contenant déjà le code UE à ignorer (car traitées plus haut)
-        if UE_CODE_RE.search(l.replace(" ", "")):
-            continue
-
-        # Si on arrive ici, on considère que c'est un nom de prof
-        teachers.append(l)
-
-    return teachers
-
+            return code
+    return None
 
 def parse_description(raw_description: str):
     """
@@ -652,7 +604,6 @@ def parse_description(raw_description: str):
       - groupe : ligne représentant le groupe / bloc (ex. "1BLOCHD")
       - ue_code : code UE (ex. "IHDCB132")
       - ue_line : ligne d'UE complète (ex. "IHDCB132 Programmation 2")
-      - teacher_names : liste de noms de profs
 
     Cette fonction sert de point d'entrée principal pour analyser
     la DESCRIPTION fournie par ADE.
@@ -664,17 +615,9 @@ def parse_description(raw_description: str):
     lines = [l.strip() for l in raw_description.splitlines() if l.strip()]
 
     groupe = extract_group(lines)
-    ue_code, ue_line = extract_ue_code_and_line(lines)
-    teacher_names = extract_teacher_names(lines)
+    ue_code = extract_ue_code(lines)
 
-    # Si on trouve des profs mais pas de code UE, c'est suspect -> warning
-    if teacher_names and ue_code is None:
-        logger.warning(
-            f"[parse_description] profs trouvés mais aucun code UE détecté. "
-            f"Lignes = {lines}"
-        )
-
-    return groupe, ue_code, ue_line, teacher_names
+    return groupe, ue_code
 
 
 def infer_bloc_label(groupe: Optional[str], ue_code: str) -> Optional[str]:
@@ -775,58 +718,6 @@ def get_or_create_location(db: Session, location_raw: Optional[str]) -> Optional
 
     return loc
 
-
-def resolve_teachers(db: Session, teacher_names: List[str]) -> List[User]:
-    """
-    Pour chaque nom de prof trouvé dans la DESCRIPTION,
-    on cherche le User correspondant en BDD, avec le rôle PROFESSEUR.
-
-    Si un nom ne correspond à aucun User, on log un warning mais
-    on continue l'import pour les autres profs.
-    """
-    teachers: List[User] = []
-
-    for name in teacher_names:
-        user = (
-            db.query(User)
-            .filter(User.nom == name, User.role == RoleEnum.PROFESSEUR)
-            .first()
-        )
-        if not user:
-            logger.warning(
-                f"[Prof] Aucun User.PROFESSEUR trouvé pour nom='{name}'. "
-                f"(Vérifie la table users ou ajoute un mapping explicite.)"
-            )
-            continue
-        teachers.append(user)
-
-    return teachers
-
-
-def ensure_teacher_ue_links(db: Session, teachers: List[User], ue: UE) -> None:
-    """
-    Crée les liens dans la table teacher_ues entre chaque professeur
-    et l'UE donnée.
-
-    On vérifie d'abord si le lien n'existe pas déjà, afin d'éviter
-    les doublons (la clé est probablement (user_matricule, ue_code)).
-    """
-    for teacher in teachers:
-        exists = (
-            db.query(TeacherUE)
-            .filter(
-                TeacherUE.user_matricule == teacher.matricule,
-                TeacherUE.ue_code == ue.code,
-            )
-            .first()
-        )
-        if not exists:
-            db.add(TeacherUE(user_matricule=teacher.matricule, ue_code=ue.code))
-            logger.info(
-                f"[TeacherUE] lien créé : {teacher.matricule} <-> {ue.code}"
-            )
-
-
 def infer_session_type(summary: str, location_raw: Optional[str]) -> SessionTypeEnum:
     """
     Détermine le type de session à partir :
@@ -855,7 +746,6 @@ def import_ics_file(db: Session, ics_path: str) -> None:
 
       - crée / met à jour les salles (Location),
       - met à jour UE.bloc (String) si elle est encore vide,
-      - crée les liens teacher_ues (prof-UE),
       - crée les sessions (SessionModel) si elles n'existent pas encore
         pour un même créneau et une même salle.
     """
@@ -927,13 +817,12 @@ def import_ics_file(db: Session, ics_path: str) -> None:
         # Analyse de la DESCRIPTION pour en extraire :
         #   - le groupe,
         #   - le code UE,
-        #   - les noms des profs.
-        groupe, ue_code, ue_line, teacher_names = parse_description(description_raw)
+
+        groupe, ue_code = parse_description(description_raw)
 
         logger.info(
             f"EVENT: summary='{summary}', location='{location_raw}', "
-            f"start={start_naive}, ue_code={ue_code}, groupe={groupe}, "
-            f"teachers={teacher_names}"
+            f"start={start_naive}, ue_code={ue_code}, groupe={groupe} "
         )
 
         # Si aucun code UE détecté -> impossible de lier l'évènement à un cours -> skip
@@ -963,21 +852,6 @@ def import_ics_file(db: Session, ics_path: str) -> None:
         # Gestion de la salle (Location)
         location = get_or_create_location(db, location_raw)
 
-        # Résolution des profs (noms -> User)
-        teachers = resolve_teachers(db, teacher_names)
-        if not teachers:
-            # Si aucun prof ne correspond, on préfère skip la session
-            logger.warning(
-                f"[Skip Session] aucun prof résolu pour UE={ue_code}, SUMMARY='{summary}'."
-            )
-            skipped += 1
-            continue
-
-        # Prof "principal" : on prend le premier de la liste
-        professeur = teachers[0]
-        # On s'assure que les liens teacher_ues existent pour tous les profs trouvés
-        ensure_teacher_ue_links(db, teachers, ue)
-
         # Détermination du type de session (CM / TP)
         session_type = infer_session_type(summary, location_raw)
 
@@ -988,6 +862,7 @@ def import_ics_file(db: Session, ics_path: str) -> None:
         existing = (
             db.query(SessionModel)
             .filter(
+                SessionModel.ue_code == ue.code,
                 SessionModel.location_nom == (location.nom if location else None),
                 SessionModel.start_time == start_naive,
                 SessionModel.end_time == end_naive,
@@ -1005,7 +880,7 @@ def import_ics_file(db: Session, ics_path: str) -> None:
         # Création de l'objet SessionModel correspondant au créneau de cours
         session_obj = SessionModel(
             ue_code=ue.code,
-            prof_matricule=professeur.matricule,
+            prof_matricule=None,
             location_nom=location.nom if location else None,
             session_type=session_type,
             jour=start_naive.date(),
