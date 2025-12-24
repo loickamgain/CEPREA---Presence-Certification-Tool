@@ -18,7 +18,7 @@ import logging       # pour logguer les opérations (info, warning, erreur)
 import os            # pour vérifier l'existence des fichiers ICS
 import re            # pour utiliser des expressions régulières sur les codes UE
 from datetime import datetime, date  # pour manipuler les dates et heures
-from typing import List, Tuple, Optional  # annotations de type (lisibilité)
+from typing import List, Optional  # annotations de type (lisibilité)
 from pathlib import Path  # pour gérer les chemins de fichiers
 
 from zoneinfo import ZoneInfo   # pour gérer le fuseau horaire (Europe/Brussels)
@@ -27,7 +27,7 @@ from zoneinfo import ZoneInfo   # pour gérer le fuseau horaire (Europe/Brussels
 # Librairies externes
 # =========================
 from icalendar import Calendar  # pour parser les fichiers .ics (pip install icalendar)
-from passlib.hash import pbkdf2_sha256 as bcrypt # pour hasher le mot de passe admin
+from passlib.hash import pbkdf2_sha256 # pour hasher le mot de passe admin
 
 # =========================
 # SQLAlchemy (ORM)
@@ -62,15 +62,14 @@ logging.basicConfig(level=logging.INFO)
 TZ_BRUSSELS = ZoneInfo("Europe/Brussels")
 
 # Expression régulière pour détecter les codes UE dans les textes
-# Exemple de formats acceptés :
+# Formats acceptés :
 #   - IHDCB132
 #   - INFOB125
 #   - ICDLB195
 #   - IHDCM031
-#   - INFOM112
-# => 4 à 6 lettres majuscules + 3 chiffres
-UE_CODE_RE = re.compile(r"\b([A-Z]{4,8}\d{3}(?:_[A-Z0-9]+)?)\b")
-
+#   - EFASB253_P38909
+# => 3 à 6 lettres majuscules + 2 ou 3 chiffres (+ suffixe optionnel _...)
+UE_CODE_RE = re.compile(r"\b([A-Z]{3,6}\d{2,3}(?:_[A-Z0-9]+)?)\b")
 
 
 # =====================================================================
@@ -107,9 +106,8 @@ def insert_admin(session: Session) -> None:
         len(password_bytes) <= MAX_BCRYPT_BYTES
     ), f"Mot de passe admin trop long pour bcrypt ({len(password_bytes)} bytes > 72)."
 
-
     # Hashage du mot de passe
-    admin_password_hash = bcrypt.hash(admin_password_clair)
+    admin_password_hash = pbkdf2_sha256.hash(admin_password_clair)
 
     # Vérifier si un utilisateur avec ce matricule OU cet email existe déjà
     existing = (
@@ -519,15 +517,6 @@ def bloc_num_to_label(bloc_num: int) -> str:
     """
     Convertit un numéro de bloc (1,2,3,4) en libellé String
     adapté à la colonne UE.bloc (qui est de type String).
-
-    Mappage :
-      1 -> "BLOC 1 HD"
-      2 -> "BLOC 2 HD"
-      3 -> "BLOC 3 HD"
-      4 -> "MASTER 60 HD"
-
-    Si un bloc inconnu est fourni, on lève une AssertionError
-    (mieux vaut planter en dev que remplir la base avec une valeur invalide).
     """
     mapping = {
         1: "BLOC 1 HD",
@@ -543,21 +532,6 @@ def extract_group(lines: List[str]) -> Optional[str]:
     """
     Dans la DESCRIPTION d'un évènement ICS, cherche une ligne
     qui correspond à un groupe / bloc.
-
-    Exemples de lignes possibles :
-      - "1BLOCHD"
-      - "1BLOC-informatique(HD)"
-      - "BLOC 1-ING-MI"
-      - "MA60-informatique (HD)"
-      - "Groupe Bioinfo"
-
-    Stratégie :
-      - on récupère toutes les lignes qui contiennent "BLOC", "MA60" ou "GROUPE"
-      - si possible, on préfère celles qui commencent par un chiffre ou "MA60"
-      - sinon, on prend la première candidate.
-
-    Retour :
-      - la ligne retenue (string) ou None si rien trouvé.
     """
     candidates = []
     for l in lines:
@@ -577,71 +551,90 @@ def extract_group(lines: List[str]) -> Optional[str]:
     return candidates[0]
 
 
-def extract_ue_code(lines: List[str]) -> Optional[str]:
+def extract_ue_code_from_text(text: str) -> Optional[str]:
     """
-    Parcourt les lignes de DESCRIPTION à la recherche d'un code UE.
-
-    On utilise la regex UE_CODE_RE pour trouver un motif du type
-    IHDCB132, INFOB125, IHDCM031, etc.
-
-    Retour :
-      - code_ue : string ex. "IHDCB132"
-      - ligne_complete : ex. "IHDCB132 Programmation 2"
-      - (None, None) si rien n'est trouvé.
+    Extraction robuste d'un code UE depuis un texte "déjà normalisé":
+    - gère les cas ADE où le code est sur une ligne foldée
+      (ex: 'IHDCB132 Programmati' + continuation sur la ligne suivante)
+    - gère EFASB253_P38909, etc.
     """
-    for line in lines:
-        compact = line.replace(" ", "")
-        m = UE_CODE_RE.search(compact.upper())
-        if m:
-            code = m.group(1)
-            return code
-    return None
+    if not text:
+        return None
 
-def parse_description(raw_description: str):
+    # 1) Supprimer les retours à la ligne + espaces de continuation restants
+    text = re.sub(r"\n[ \t]+", "", text)
+
+    # 2) Certains exports ADE peuvent contenir des sauts de ligne au milieu du mot.
+    #    On "compacte" juste assez pour ne pas casser les codes :
+    #    - on remplace les sauts de ligne par un espace
+    compact = text.replace("\r\n", "\n").replace("\r", "\n").replace("\n", " ")
+
+    m = UE_CODE_RE.search(compact.upper())
+    return m.group(1) if m else None
+
+
+def normalize_ics_text(s: str) -> str:
+    """
+    Normalisation de la valeur DESCRIPTION/LOCATION/SUMMARY telle que récupérée
+    via icalendar :
+      - unescape ICS (\n, \,, \;, \\)
+      - suppression des continuations éventuelles dans la valeur
+    """
+    if not s:
+        return ""
+
+    # 1) Unescape ICS (cas ADE fréquent)
+    s = s.replace("\\n", "\n").replace("\\N", "\n")
+    s = s.replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
+
+    # 2) Unfold "dans la valeur" (certaines libs laissent des \n + espace dans le texte)
+    s = re.sub(r"\n[ \t]+", "", s)
+
+    return s
+
+
+def parse_description(raw_description: str, summary: str = ""):
     """
     Transforme la DESCRIPTION ICS brute en informations structurées :
 
       - groupe : ligne représentant le groupe / bloc (ex. "1BLOCHD")
       - ue_code : code UE (ex. "IHDCB132")
-      - ue_line : ligne d'UE complète (ex. "IHDCB132 Programmation 2")
 
-    Cette fonction sert de point d'entrée principal pour analyser
-    la DESCRIPTION fournie par ADE.
+    IMPORTANT :
+      - on normalise d'abord la DESCRIPTION ;
+      - on extrait le groupe à partir des lignes ;
+      - on extrait le code UE de manière robuste (DESCRIPTION, puis fallback SUMMARY).
     """
     # Sanity check : on s'assure que DESCRIPTION est bien une string
     assert isinstance(raw_description, str), "DESCRIPTION doit être une string"
 
-    # On découpe en lignes, on enlève les vides, et on strip les espaces
-    lines = [l.strip() for l in raw_description.splitlines() if l.strip()]
+    desc = normalize_ics_text(raw_description or "")
+
+    # lines pour l'extraction du groupe
+    lines = [l.strip() for l in desc.splitlines() if l.strip()]
 
     groupe = extract_group(lines)
-    ue_code = extract_ue_code(lines)
+
+    # Extraction UE code (robuste) : DESCRIPTION d'abord, puis fallback SUMMARY
+    ue_code = extract_ue_code_from_text(desc)
+    if not ue_code:
+        ue_code = extract_ue_code_from_text(normalize_ics_text(summary or ""))
 
     return groupe, ue_code
 
 
 def infer_bloc_label(groupe: Optional[str], ue_code: str) -> Optional[str]:
     """
-    Déduit le libellé de bloc (String) à partir :
-
-      - de la ligne de groupe / bloc (ex. "1BLOCHD", "MA60-informatique (HD)")
-      - du code UE (permet de repérer IHDCM/INFOM = master)
-
-    Valeurs retournées possibles :
-      - "BLOC 1 HD"
-      - "BLOC 2 HD"
-      - "BLOC 3 HD"
-      - "MASTER 60 HD"
-      - None si rien n'est détecté
+    Déduit le libellé de bloc (String) à partir de :
+      - la ligne de groupe / bloc
+      - le code UE
     """
     assert isinstance(ue_code, str) and ue_code, "ue_code doit être une string non vide"
 
     g = (groupe or "").upper().replace(" ", "")
     code = ue_code.upper()
 
-    # Master 60 :
-    #  - si la ligne contient "MA60"
-    #  - ou si le code UE commence par IHDCM / INFOM
+    # Master 60
     if "MA60" in g or code.startswith("IHDCM") or code.startswith("INFOM"):
         return "MASTER 60 HD"
 
@@ -660,25 +653,44 @@ def infer_bloc_label(groupe: Optional[str], ue_code: str) -> Optional[str]:
 # 3. Locations, profs, sessions : helpers ICS
 # =====================================================================
 
+ROOM_INVERT_RE = re.compile(
+    r"^(?P<code>[A-Z]\d{2})\s+(?P<type>(Séminaire|Auditoire|Salle polyvalente|Pool informatique))$",
+    re.IGNORECASE,
+)
+
+def normalize_room_name(name: str) -> str:
+    """
+    Normalise les noms de salles ADE en privilégiant : "<Type> <Code>"
+    Exemples:
+      - "I33 Séminaire" -> "Séminaire I33"
+      - "I02 Auditoire" -> "Auditoire I02"
+      - "I23 Salle polyvalente" -> "Salle polyvalente I23"
+      - "Pool informatique I21 (...)" reste inchangé (déjà ok)
+    """
+    if not name:
+        return name
+
+    name = name.strip()
+
+    # Cas simple: "I33 Séminaire"
+    m = ROOM_INVERT_RE.match(name)
+    if m:
+        code = m.group("code").upper()
+        t = m.group("type")
+        # conserver la casse d'origine "Séminaire", "Auditoire"...
+        # (si la source est en lowercase à cause d'IGNORECASE, on remet une casse propre)
+        t_norm = t[0].upper() + t[1:] if t else t
+        return f"{t_norm} {code}"
+
+    return name
+
+
 def get_or_create_location(db: Session, location_raw: Optional[str]) -> Optional[Location]:
     """
     Construit / récupère une Location (salle) à partir de la chaine LOCATION
     présente dans l'évènement ICS.
-
-    Exemples de LOCATION :
-      - "Salle académique (4ème étage) - 42 pl"
-      - "I33 Séminaire - 50 pl"
-      - "A DISTANCE - TEAMS"
-      - "I31 Séminaire - 50 pl,I32 Séminaire - 50 pl" (Machine Learning exam)
-
-    Stratégie :
-      - si plusieurs salles séparées par des virgules, on ne garde que la première,
-      - on sépare sur " - " pour extraire le nom et éventuellement la capacité,
-      - on met la colonne "batiment" à None (non obligatoire dans ton modèle),
-      - si la salle existe déjà, on la réutilise, sinon on la crée.
     """
     if not location_raw:
-        # Aucune information de salle -> on ne crée rien
         return None
 
     # On normalise : ADE échappe les virgules avec "\," -> on les remplace
@@ -688,7 +700,7 @@ def get_or_create_location(db: Session, location_raw: Optional[str]) -> Optional
     if "," in loc_str:
         loc_str = loc_str.split(",", 1)[0].strip()
 
-    nom = loc_str   # par défaut, le nom complet
+    nom = loc_str
     capacite = None
 
     # Format très fréquent : "XYZ - 42 pl"
@@ -696,39 +708,31 @@ def get_or_create_location(db: Session, location_raw: Optional[str]) -> Optional
         name_part, cap_part = loc_str.rsplit(" - ", 1)
         nom = name_part.strip()
 
-        # On tente d'extraire un entier dans la partie capacité
         m = re.search(r"(\d+)", cap_part)
         if m:
             capacite = int(m.group(1))
+    else:
+        nom = loc_str.strip()
+        
+    nom = normalize_room_name(nom)
 
-    # On regarde si une Location existe déjà avec ce nom (PK = nom)
     loc = db.get(Location, nom)
     if not loc:
-        # Création de la salle
         loc = Location(nom=nom, capacite=capacite, batiment=None)
         db.add(loc)
-        db.flush()  # flush pour obtenir la salle en BDD immédiatement
+        db.flush()
         logger.info(f"[Location] créée : {nom} (capacité={capacite})")
     else:
-        # Si la capacité n'était pas connue en BDD mais est présente dans l'ICS,
-        # on met à jour la BDD pour enrichir les données.
         if capacite is not None and (loc.capacite is None or loc.capacite == 0):
             loc.capacite = capacite
             logger.info(f"[Location] capacité mise à jour pour {nom}: {capacite}")
 
     return loc
 
+
 def infer_session_type(summary: str, location_raw: Optional[str]) -> SessionTypeEnum:
     """
-    Détermine le type de session à partir :
-      - du SUMMARY (titre de l'évènement),
-      - de la salle.
-
-    Règle simple :
-      - si le texte contient "tp" ou "pool informatique" => TP
-      - sinon => CM
-
-    C'est une heuristique, mais suffisante pour la distinction CM/TP.
+    Détermine le type de session à partir du SUMMARY et de la salle.
     """
     text = ((summary or "") + " " + (location_raw or "")).lower()
     if "tp" in text or "pool informatique" in text:
@@ -742,123 +746,160 @@ def infer_session_type(summary: str, location_raw: Optional[str]) -> SessionType
 
 def import_ics_file(db: Session, ics_path: str) -> None:
     """
-    Importe un fichier ICS donné (ADE) et met à jour la base de données :
+    Importe un fichier ICS ADE et met à jour la base de données.
 
-      - crée / met à jour les salles (Location),
-      - met à jour UE.bloc (String) si elle est encore vide,
-      - crée les sessions (SessionModel) si elles n'existent pas encore
-        pour un même créneau et une même salle.
+    Exigence demandée :
+      - insérer les sessions dans un ordre chronologique croissant
+
+    Problème :
+      - cal.walk() parcourt les VEVENT dans l'ordre du fichier ICS,
+        qui n'est pas forcément trié par date.
+
+    Solution :
+      1) on parcourt tous les VEVENT et on collecte les "évènements valides"
+         (ceux pour lesquels on arrive à détecter un code UE existant en DB)
+      2) on trie la liste collectée par (start_time, end_time, ue_code) croissant
+      3) on insère les sessions dans cet ordre trié
     """
     logger.info(f"=== Import ICS : {ics_path} ===")
 
-    # Vérifie que le fichier existe physiquement
     if not os.path.exists(ics_path):
         logger.error(f"Fichier ICS introuvable : {ics_path}")
         return
 
-    # Ouverture et parsing du fichier ICS avec la lib 'icalendar'
-    with open(ics_path, "r", encoding="utf-8") as f:
+    # Lecture + parsing du calendrier
+    with open(ics_path, "r", encoding="utf-8", errors="replace") as f:
         cal = Calendar.from_ical(f.read())
 
-    created = 0  # compteur de sessions créées
-    skipped = 0  # compteur d'évènements ignorés
+    created = 0
+    skipped = 0
 
-    # La méthode walk() parcourt tous les composants ICS (VEVENT, VTIMEZONE, etc.)
+    # -------------------------------------------------------
+    # 1) Phase COLLECTE : on met les évènements dans une liste
+    # -------------------------------------------------------
+    # Chaque entrée contiendra toutes les infos nécessaires pour créer une session,
+    # de façon à pouvoir trier ensuite proprement.
+    events_to_insert = []
+
     for component in cal.walk():
         if component.name != "VEVENT":
-            # On ignore tout ce qui n'est pas un évènement de calendrier
             continue
 
-        # On récupère les champs standard ICS
         dtstart = component.get("DTSTART").dt
         dtend = component.get("DTEND").dt
         summary = str(component.get("SUMMARY", "")).strip()
         location_raw = str(component.get("LOCATION", "")).strip()
-        description_raw = str(component.get("DESCRIPTION", ""))
 
-        # On vérifie qu'on a bien des dates de début et de fin
+        desc_prop = component.get("DESCRIPTION")
+        description_raw = str(desc_prop) if desc_prop is not None else ""
+
         assert dtstart is not None and dtend is not None, "DTSTART/DTEND manquants"
 
-        # Normalisation des dates vers le fuseau Europe/Brussels
+        # =========================
+        # Normalisation des dates
+        # =========================
+        # But :
+        # - obtenir une datetime locale Brussels
+        # - puis stocker en DB un datetime "naïf" (sans tzinfo)
+        #
+        # Cas 1 : dtstart/dtend ont tzinfo => astimezone(TZ_BRUSSELS)
+        # Cas 2 : dtstart/dtend "floating" => on assume déjà en heure locale Brussels
         if isinstance(dtstart, datetime):
-            # Si l'objet datetime est déjà aware (avec tzinfo), on convertit
-            if dtstart.tzinfo is not None:
-                dtstart_local = dtstart.astimezone(TZ_BRUSSELS)
-            else:
-                # Sinon, on suppose que c'est déjà en UTC et on lui met TZ_BRUSSELS
-                dtstart_local = dtstart.replace(tzinfo=TZ_BRUSSELS)
+            dtstart_local = dtstart.astimezone(TZ_BRUSSELS) if dtstart.tzinfo else dtstart.replace(tzinfo=TZ_BRUSSELS)
         else:
-            # Cas (rare) où on aurait une date pure sans heure
-            dtstart_local = datetime(
-                dtstart.year, dtstart.month, dtstart.day, tzinfo=TZ_BRUSSELS
-            )
+            # dtstart est une date (rare) : on crée une datetime minuit (à Bruxelles)
+            dtstart_local = datetime(dtstart.year, dtstart.month, dtstart.day, tzinfo=TZ_BRUSSELS)
 
         if isinstance(dtend, datetime):
-            if dtend.tzinfo is not None:
-                dtend_local = dtend.astimezone(TZ_BRUSSELS)
-            else:
-                dtend_local = dtend.replace(tzinfo=TZ_BRUSSELS)
+            dtend_local = dtend.astimezone(TZ_BRUSSELS) if dtend.tzinfo else dtend.replace(tzinfo=TZ_BRUSSELS)
         else:
-            dtend_local = datetime(
-                dtend.year, dtend.month, dtend.day, tzinfo=TZ_BRUSSELS
-            )
+            dtend_local = datetime(dtend.year, dtend.month, dtend.day, tzinfo=TZ_BRUSSELS)
 
-        # Dans ta BDD, tu utilises des DateTime "naïfs" (sans tzinfo),
-        # donc on enlève le fuseau avant insertion.
+        # En DB : datetimes naïfs
         start_naive = dtstart_local.replace(tzinfo=None)
         end_naive = dtend_local.replace(tzinfo=None)
 
-        # Sanity check : la fin doit être après le début
         assert end_naive > start_naive, "DTEND doit être > DTSTART"
 
-        # Durée du créneau en heures (float)
         duree_heures = (end_naive - start_naive).total_seconds() / 3600.0
 
-        # Analyse de la DESCRIPTION pour en extraire :
-        #   - le groupe,
-        #   - le code UE,
-
-        groupe, ue_code = parse_description(description_raw)
+        # =========================
+        # Extraction groupe + UE
+        # =========================
+        groupe, ue_code = parse_description(description_raw, summary=summary)
 
         logger.info(
             f"EVENT: summary='{summary}', location='{location_raw}', "
-            f"start={start_naive}, ue_code={ue_code}, groupe={groupe} "
+            f"start={start_naive}, ue_code={ue_code}, groupe={groupe}"
         )
 
-        # Si aucun code UE détecté -> impossible de lier l'évènement à un cours -> skip
+        # Si on ne détecte pas de code UE : on skip l'évènement
         if not ue_code:
             logger.warning(f"[Skip] aucun code UE détecté pour SUMMARY='{summary}'.")
             skipped += 1
             continue
 
-        # Vérification que le code UE a un format attendu
+        # Vérification format code
         assert UE_CODE_RE.match(ue_code), f"Code UE inattendu : {ue_code}"
 
-        # On récupère l'UE correspondante dans la BDD (elle doit déjà exister)
+        # On exige que l'UE soit déjà en base
         ue = db.get(UE, ue_code)
         if not ue:
             logger.warning(f"[Skip] UE '{ue_code}' inexistante dans la table ues.")
             skipped += 1
             continue
 
-        # On essaie de déduire un libellé de bloc à partir des infos ADE.
-        # Si on trouve quelque chose et que ue.bloc est encore vide,
-        # on le remplit (ex. "BLOC 1 HD", "MASTER 60 HD").
+        # On stocke tout ce qu'il faut pour l'insertion ultérieure
+        events_to_insert.append(
+            {
+                "ue": ue,
+                "ue_code_raw": ue_code,      # code détecté dans l'ICS (normalement = ue.code)
+                "summary": summary,
+                "location_raw": location_raw,
+                "groupe": groupe,
+                "start_naive": start_naive,
+                "end_naive": end_naive,
+                "duree_heures": duree_heures,
+            }
+        )
+
+    # -------------------------------------------------------
+    # 2) Phase TRI : tri chronologique croissant
+    # -------------------------------------------------------
+    # Critères :
+    #   1) start_time croissant
+    #   2) end_time croissant (tie-breaker)
+    #   3) ue_code (tie-breaker pour stabilité)
+    events_to_insert.sort(
+        key=lambda e: (e["start_naive"], e["end_naive"], e["ue_code_raw"])
+    )
+
+    # -------------------------------------------------------
+    # 3) Phase INSERTION : insertion dans l'ordre trié
+    # -------------------------------------------------------
+    for ev in events_to_insert:
+        ue = ev["ue"]
+        ue_code = ev["ue_code_raw"]
+        summary = ev["summary"]
+        location_raw = ev["location_raw"]
+        groupe = ev["groupe"]
+        start_naive = ev["start_naive"]
+        end_naive = ev["end_naive"]
+        duree_heures = ev["duree_heures"]
+
+        # Mise à jour éventuelle du bloc de l'UE (si vide)
         bloc_label = infer_bloc_label(groupe, ue_code)
         if bloc_label and not ue.bloc:
             ue.bloc = bloc_label
             logger.info(f"[UE] bloc mis à jour pour {ue.code} -> '{bloc_label}'")
 
-        # Gestion de la salle (Location)
+        # Récupérer / créer la salle
         location = get_or_create_location(db, location_raw)
 
-        # Détermination du type de session (CM / TP)
+        # Déterminer CM/TP selon summary + location
         session_type = infer_session_type(summary, location_raw)
 
-        # On évite de créer des doublons :
-        #   - même salle
-        #   - même start_time
-        #   - même end_time
+        # Détection de doublon (mêmes champs clés)
         existing = (
             db.query(SessionModel)
             .filter(
@@ -877,7 +918,7 @@ def import_ics_file(db: Session, ics_path: str) -> None:
             )
             continue
 
-        # Création de l'objet SessionModel correspondant au créneau de cours
+        # Création + insertion de la session
         session_obj = SessionModel(
             ue_code=ue.code,
             prof_matricule=None,
@@ -890,7 +931,6 @@ def import_ics_file(db: Session, ics_path: str) -> None:
             groupe=groupe,
         )
 
-        # Ajoute la session à la session SQLAlchemy
         db.add(session_obj)
         created += 1
 
@@ -907,37 +947,63 @@ def insert_ues(session: Session) -> None:
     """
     Insère en base toutes les UEs définies dans UES_DATA.
 
-    Règles :
-      - Si une UE existe déjà (même code = PK), on la saute (on ne la modifie pas).
-      - Le champ 'bloc' stocké dans la BDD est une String :
-          -> on convertit ici le bloc numérique de UES_DATA via bloc_num_to_label.
+    Exigence demandée :
+      - insérer les UEs "par bloc ascendant" (BLOC 1 -> BLOC 2 -> BLOC 3 -> MASTER 60)
 
-    Cette fonction doit être appelée AVANT l'import ICS,
-    pour que les UEs existent déjà lors du parsing des calendriers.
+    Implémentation :
+      - on trie d'abord la liste UES_DATA sur :
+          1) bloc (numérique) croissant
+          2) quadri croissant
+          3) code (pour stabiliser l'ordre et obtenir un résultat reproductible)
+      - puis on insère chaque UE si elle n'existe pas déjà.
     """
-    # Sanity check : les codes UE doivent être uniques dans UES_DATA
+
+    # Sanity check : aucun code ne doit être dupliqué dans UES_DATA
     codes = [ue["code"] for ue in UES_DATA]
     assert len(codes) == len(set(codes)), "Codes UE dupliqués dans UES_DATA"
 
-    for ue_data in UES_DATA:
+    # ----------------------------
+    # Tri des UEs par bloc ascendant
+    # ----------------------------
+    # On veut :
+    #   bloc: 1,2,3,4
+    #   puis quadri: 1,2
+    #   puis code: pour stabiliser l'ordre
+    #
+    # Note :
+    # - le 999 est une valeur de secours si une clé est absente (ne devrait pas arriver ici)
+    # - int(...) garantit un tri numérique correct
+    ues_sorted = sorted(
+        UES_DATA,
+        key=lambda d: (
+            int(d.get("bloc", 999)),
+            int(d.get("quadri", 999)),
+            str(d.get("code", "")),
+        ),
+    )
+
+    # ----------------------------
+    # Insertion en DB
+    # ----------------------------
+    for ue_data in ues_sorted:
         code = ue_data["code"]
 
-        # On regarde si l'UE existe déjà (la clé primaire est 'code')
+        # Si l'UE existe déjà (même code PK), on ignore
         existing_ue = session.get(UE, code)
         if existing_ue:
             logger.info(f"[SKIP] UE {code} existe déjà.")
             continue
 
-        # Conversion bloc numérique -> String (ex. 1 -> "BLOC 1 HD")
+        # Conversion du bloc numérique (1..4) vers le libellé String ("BLOC 1 HD", ...)
         bloc_num = ue_data.get("bloc")
         bloc_label = bloc_num_to_label(bloc_num)
 
-        # Création de l'objet UE correspondant
+        # Création de l'objet UE
         ue = UE(
             code=code,
             nom=ue_data.get("nom"),
             credits=ue_data.get("credits"),
-            bloc=bloc_label,  # String stockée dans la colonne UE.bloc
+            bloc=bloc_label,
             quadri=ue_data.get("quadri"),
             nb_heures_cm=ue_data.get("nb_heures_cm"),
             nb_heures_tp=ue_data.get("nb_heures_tp"),
@@ -954,51 +1020,30 @@ def insert_ues(session: Session) -> None:
 def main() -> None:
     """
     Fonction principale appelée si on exécute le fichier directement.
-
-    Étapes :
-      1) Création d'une session SQLAlchemy (connexion à la BDD)
-      2) Insertion des UEs (UES_DATA) dans la table 'ues'
-      3) Import des calendriers ADE (.ics) pour blocs 1,2,3 & master 60
-      4) Commit de la transaction si tout s'est bien passé
-      5) Rollback et log de l'erreur en cas d'exception
     """
-    # Liste des fichiers ICS à importer.
-    # Chemins relatifs à la racine du backend.
     BASE_DIR = Path(__file__).resolve().parent
     ics_files = [
-    BASE_DIR / "ADE_FILES" / "ADECal_bloc1.ics",
-    BASE_DIR / "ADE_FILES" / "ADECal_bloc2.ics",
-    BASE_DIR / "ADE_FILES" / "ADECal_bloc3.ics",
-    BASE_DIR / "ADE_FILES" / "ADECal_master60.ics",
-]
+        str(BASE_DIR / "ADE_FILES" / "ADECal_bloc1.ics"),
+        str(BASE_DIR / "ADE_FILES" / "ADECal_bloc2.ics"),
+        str(BASE_DIR / "ADE_FILES" / "ADECal_bloc3.ics"),
+        str(BASE_DIR / "ADE_FILES" / "ADECal_master60.ics"),
+    ]
 
-
-    # Création d'une session SQLAlchemy liée au moteur (MySQL)
     with Session(engine) as session:
         try:
-            # Étape 1 : insertion de l'admin 
             insert_admin(session)
-            
-            # Étape 2 : insertion des UEs
             insert_ues(session)
-
-            # On flush les UEs pour s'assurer qu'elles existent bien en BDD
-            # avant de traiter les ICS (qui doivent les référencer).
             session.flush()
 
-            # Étape 3 : import des calendriers ADE
             for ics_path in ics_files:
                 import_ics_file(session, ics_path)
 
-            # Si tout est OK, on commit la transaction
             session.commit()
             logger.info("Insertion des UEs + import ICS terminés avec succès.")
         except Exception as e:
-            # En cas de problème, on annule toutes les modifications
             session.rollback()
             logger.exception(f"Erreur lors de l'initialisation de la BDD : {e}")
 
 
-# Point d'entrée si le script est lancé directement
 if __name__ == "__main__":
     main()
