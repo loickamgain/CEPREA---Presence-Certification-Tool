@@ -71,6 +71,17 @@ TZ_BRUSSELS = ZoneInfo("Europe/Brussels")
 # => 3 à 6 lettres majuscules + 2 ou 3 chiffres (+ suffixe optionnel _...)
 UE_CODE_RE = re.compile(r"\b([A-Z]{3,6}\d{2,3}(?:_[A-Z0-9]+)?)\b")
 
+# Code de salle du type I02, I21, PA02, ...
+ROOM_CODE_RE = re.compile(r"\b([A-Z]{1,2}\d{2})\b")
+
+ROOM_TYPE_KEYWORDS = [
+    "Séminaire",
+    "Auditoire",
+    "Pool informatique",
+    "Salle polyvalente",
+    # On NE met PAS "Salle académique" ici, pour ne pas en faire un type_salle
+]
+
 
 # =====================================================================
 # 0. Insertion de l'administrateur
@@ -684,48 +695,105 @@ def normalize_room_name(name: str) -> str:
 
     return name
 
-
 def get_or_create_location(db: Session, location_raw: Optional[str]) -> Optional[Location]:
     """
     Construit / récupère une Location (salle) à partir de la chaine LOCATION
     présente dans l'évènement ICS.
+
+    Règles :
+      - "A DISTANCE" n'est pas une salle => pas de Location créée (retourne None)
+      - on extrait un code de salle (I02, I21, PA02, ...) si possible
+      - on extrait un type de salle (Séminaire, Auditoire, Pool informatique, Salle polyvalente, ...)
+        qui sera stocké dans Location.type_salle
+      - pour les libellés du type "Salle provisoire I23", on unifie sur le code "I23"
+        pour qu'il pointe vers la même Location que les autres évènements en I23.
     """
     if not location_raw:
         return None
 
-    # On normalise : ADE échappe les virgules avec "\," -> on les remplace
+    # Unescape de base (virgules)
     loc_str = location_raw.strip().replace("\\,", ",")
 
-    # Si plusieurs salles sont listées, on garde seulement la première
-    if "," in loc_str:
-        loc_str = loc_str.split(",", 1)[0].strip()
+    if not loc_str:
+        return None
 
-    nom = loc_str
+    # Cas "A DISTANCE" => pas de salle stockée dans locations
+    if loc_str.strip().upper().startswith("A DISTANCE"):
+        logger.info("[Location] 'A DISTANCE' détecté -> aucune entrée dans 'locations'.")
+        return None
+
+    nom_brut = loc_str
+
+    # Gestion éventuelle de la capacité : "XYZ - 42 pl"
     capacite = None
-
-    # Format très fréquent : "XYZ - 42 pl"
-    if " - " in loc_str:
-        name_part, cap_part = loc_str.rsplit(" - ", 1)
-        nom = name_part.strip()
-
-        m = re.search(r"(\d+)", cap_part)
-        if m:
-            capacite = int(m.group(1))
+    if " - " in nom_brut:
+        name_part, cap_part = nom_brut.rsplit(" - ", 1)
+        nom_sans_cap = name_part.strip()
+        m_cap = re.search(r"(\d+)", cap_part)
+        if m_cap:
+            capacite = int(m_cap.group(1))
     else:
-        nom = loc_str.strip()
-        
-    nom = normalize_room_name(nom)
+        nom_sans_cap = nom_brut.strip()
 
+    # Détection d'un code de salle (I02, I21, PA02, ...)
+    code_match = ROOM_CODE_RE.search(nom_sans_cap)
+    code = code_match.group(1) if code_match else None
+
+    # Détection d'un type de salle (Séminaire, Auditoire, ...)
+    type_salle = None
+    lower_name = nom_sans_cap.lower()
+
+    # On ignore le mot "salle provisoire" comme type
+    is_provisoire = "salle provisoire" in lower_name
+
+    for kw in ROOM_TYPE_KEYWORDS:
+        if kw.lower() in lower_name:
+            type_salle = kw
+            break
+
+    # Détermination du nom normalisé de la salle (clé primaire dans Location)
+    if code:
+        # Si c'est une "salle provisoire", on unifie toujours sur le code
+        # Exemple : "Salle provisoire I23" -> nom = "I23"
+        if is_provisoire:
+            nom = code
+        else:
+            # Si on a un type explicite (Séminaire, Auditoire, ...),
+            # on ne le remet pas dans le nom => nom = code
+            if type_salle is not None:
+                nom = code
+            else:
+                # Cas du style "I21 (C. Babbage & A. Lovelace)"
+                # => on garde le libellé complet qui est plus parlant
+                nom = nom_sans_cap
+    else:
+        # Pas de code détecté : on garde le nom brut sans la partie capacité
+        nom = nom_sans_cap
+
+    # Recherche / création dans la table Location
     loc = db.get(Location, nom)
     if not loc:
-        loc = Location(nom=nom, capacite=capacite, batiment=None)
+        # Adapter le nom de l'attribut pour le type en fonction de ton modèle
+        loc = Location(
+            nom=nom,
+            capacite=capacite,
+            batiment=None,
+            type_salle=type_salle, 
+        )
         db.add(loc)
         db.flush()
-        logger.info(f"[Location] créée : {nom} (capacité={capacite})")
+        logger.info(
+            f"[Location] créée : nom='{nom}', type_salle='{type_salle}', capacité={capacite}"
+        )
     else:
+        # Mise à jour éventuelle de la capacité ou du type_salle
         if capacite is not None and (loc.capacite is None or loc.capacite == 0):
             loc.capacite = capacite
             logger.info(f"[Location] capacité mise à jour pour {nom}: {capacite}")
+        # Si on a détecté un type et que celui en base est vide, on complète
+        if type_salle is not None and getattr(loc, "type_salle", None) in (None, ""):
+            loc.type_salle = type_salle
+            logger.info(f"[Location] type_salle mis à jour pour {nom}: {type_salle}")
 
     return loc
 
@@ -754,6 +822,7 @@ def import_ics_file(db: Session, ics_path: str) -> None:
     Problème :
       - cal.walk() parcourt les VEVENT dans l'ordre du fichier ICS,
         qui n'est pas forcément trié par date.
+      - ne garder que les sessions à partir de la date du jour
 
     Solution :
       1) on parcourt tous les VEVENT et on collecte les "évènements valides"
@@ -766,6 +835,9 @@ def import_ics_file(db: Session, ics_path: str) -> None:
     if not os.path.exists(ics_path):
         logger.error(f"Fichier ICS introuvable : {ics_path}")
         return
+    
+    # Date "d'aujourd'hui" en fuseau Europe/Brussels
+    today_brussels = datetime.now(TZ_BRUSSELS).date()
 
     # Lecture + parsing du calendrier
     with open(ics_path, "r", encoding="utf-8", errors="replace") as f:
@@ -820,6 +892,15 @@ def import_ics_file(db: Session, ics_path: str) -> None:
         end_naive = dtend_local.replace(tzinfo=None)
 
         assert end_naive > start_naive, "DTEND doit être > DTSTART"
+
+        # Filtre : on ne garde que les sessions à partir d'aujourd'hui
+        if start_naive.date() < today_brussels:
+            logger.info(
+                f"[Skip passé] Session du {start_naive.date()} ignorée "
+                f"(avant {today_brussels})"
+            )
+            skipped += 1
+            continue
 
         duree_heures = (end_naive - start_naive).total_seconds() / 3600.0
 
@@ -899,14 +980,20 @@ def import_ics_file(db: Session, ics_path: str) -> None:
         # Déterminer CM/TP selon summary + location
         session_type = infer_session_type(summary, location_raw)
 
+        # Préparation des valeurs pour les champs jour / heures
+        jour_str = start_naive.strftime("%d-%m-%Y")     # ex: "19-02-2026"
+        start_time_only = start_naive.time()            # ex: 18:00:00
+        end_time_only = end_naive.time()                # ex: 20:00:00
+
         # Détection de doublon (mêmes champs clés)
         existing = (
             db.query(SessionModel)
             .filter(
                 SessionModel.ue_code == ue.code,
                 SessionModel.location_nom == (location.nom if location else None),
-                SessionModel.start_time == start_naive,
-                SessionModel.end_time == end_naive,
+                SessionModel.jour == jour_str,
+                SessionModel.start_time == start_time_only,
+                SessionModel.end_time == end_time_only,
             )
             .first()
         )
@@ -914,7 +1001,7 @@ def import_ics_file(db: Session, ics_path: str) -> None:
             logger.info(
                 f"[Skip existant] Session déjà présente pour "
                 f"{location.nom if location else 'NULL'} "
-                f"{start_naive}–{end_naive}"
+                f"{jour_str} {start_time_only}–{end_time_only}"
             )
             continue
 
@@ -925,8 +1012,8 @@ def import_ics_file(db: Session, ics_path: str) -> None:
             location_nom=location.nom if location else None,
             session_type=session_type,
             jour=start_naive.date(),
-            start_time=start_naive,
-            end_time=end_naive,
+            start_time=start_time_only,     # time(18, 0, 0)
+            end_time=end_time_only,         # time(20, 0, 0)
             duree_heures=duree_heures,
             groupe=groupe,
         )

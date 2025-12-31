@@ -7,6 +7,7 @@ from sqlalchemy import (
     String,
     Integer,
     Date,
+    Time,
     DateTime,
     Boolean,
     Enum,
@@ -120,6 +121,7 @@ class Location(Base):
     __tablename__ = "locations"
 
     nom = Column(String(100), primary_key=True)  # PK
+    type_salle = Column(String(50), nullable=True)
     capacite = Column(Integer, nullable=True)
     batiment = Column(String(100), nullable=True)
 
@@ -144,14 +146,15 @@ class Session(Base):
 
     session_type = Column(Enum(SessionTypeEnum), nullable=False)
     jour = Column(Date, nullable=False)
-    start_time = Column(DateTime, nullable=False)
-    end_time = Column(DateTime, nullable=False)
+    start_time = Column(Time, nullable=False)
+    end_time = Column(Time, nullable=False)
     duree_heures = Column(Numeric(5, 2), nullable=True)
     groupe = Column(String(50), nullable=True)
 
     __table_args__ = (
         UniqueConstraint(
             "ue_code",
+            "jour",
             "location_nom",
             "start_time",
             "end_time",
