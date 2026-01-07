@@ -2,42 +2,35 @@
 """
 Routes liées au rôle SECRETARIAT dans CEPREA.
 
-Fonctionnalités couvertes :
+Objectifs principaux :
+1) Gestion des UEs (CRUD)
+2) Gestion du planning (création de sessions)
+3) Consultation des présences (filtres : étudiant, UE, période, optionnellement fenêtre horaire)
+4) Rapports globaux (scope = 'GLOBAL') sur une période (dates) + optionnellement fenêtre horaire
+5) Rapports par étudiant (scope = 'ETUDIANT') sur une période (dates) + optionnellement fenêtre horaire
 
-1. Gestion des UEs (CRUD)
-   - Créer, modifier, supprimer des UEs.
-   - Inscrire un étudiant à une UE.
-   - Associer un professeur à une UE.
+Hypothèses IMPORTANTES (alignées avec ton choix métier) :
+- SessionModel.jour : Date (YYYY-MM-DD en base)
+- SessionModel.start_time / end_time : Time (HH:MM:SS en base)
+=> Les filtres "par période" se font sur 'jour' (dates),
+   et les filtres "par horaires" se font sur start_time/end_time (heures).
 
-2. Gestion du planning
-   - Créer des sessions de cours (jour, horaire, salle, professeur, UE).
-
-3. Consultation des présences
-   - Vue globale avec filtres (étudiant, UE, période).
-
-4. Rapports globaux (scope = 'GLOBAL')
-   - Synthèse globale sur la période.
-   - Détails par UE.
-   - Détails par professeur.
-   - Détails par bloc (UE.bloc).
-   - Export CSV de l’ensemble.
-
-5. Rapports par étudiant (scope = 'ETUDIANT')
-   - Synthèse par étudiant sur la période.
-   - Détails par UE pour un étudiant.
-   - Export CSV pour un étudiant (synthèse + détail UE).
-
-Toutes les routes sont protégées par le rôle SECRETARIAT.
+NOTA :
+- Le code ci-dessous est écrit pour être robuste :
+  - validation de période
+  - validation fenêtre horaire
+  - filtre "overlap" (chevauchement) quand heure_min & heure_max sont fournis
 """
 
-from datetime import datetime
-from typing import List, Optional
+from __future__ import annotations
+
+from datetime import datetime, date, time
+from typing import List, Optional, Tuple, Dict
 
 import csv
 import io
 
 from fastapi import APIRouter, Depends, HTTPException, Response
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.deps import require_secretariat
@@ -69,16 +62,133 @@ from app.schema.schema import (
     GlobalProfessorStats,
     GlobalBlocStats,
     StudentUeStatsForSecretariat,
-
 )
 
 router = APIRouter()
 
 # ============================================================
-# 1. CRUD UEs
+# ASSETS (helpers utilitaires internes)
 # ============================================================
 
-"""Routes pour la gestion des UEs par le secrétariat."""
+def _assert_valid_period(start: datetime, end: datetime) -> Tuple[date, date]:
+    """
+    Valide la période [start, end[ et renvoie (start_date, end_date).
+
+    Pourquoi :
+    - Les sessions sont stockées avec 'jour' (DATE).
+    - Les rapports sont par période de dates.
+    """
+    if start is None or end is None:
+        raise HTTPException(status_code=400, detail="start et end sont requis.")
+    if start >= end:
+        raise HTTPException(status_code=400, detail="Période invalide : start doit être strictement < end.")
+
+    return start.date(), end.date()
+
+
+def _assert_valid_time_window(heure_min: Optional[time], heure_max: Optional[time]) -> None:
+    """
+    Valide la fenêtre horaire.
+    - Si les deux sont fournies, on impose heure_min < heure_max.
+    - Si une seule est fournie, c'est accepté (filtre partiel).
+    """
+    if heure_min is not None and heure_max is not None:
+        if heure_min >= heure_max:
+            raise HTTPException(
+                status_code=400,
+                detail="Fenêtre horaire invalide : heure_min doit être strictement < heure_max.",
+            )
+
+
+def _apply_period_and_time_window(
+    q,
+    start_date: date,
+    end_date: date,
+    heure_min: Optional[time],
+    heure_max: Optional[time],
+):
+    """
+    Applique :
+      1) filtre période sur SessionModel.jour : [start_date, end_date[
+      2) filtre optionnel sur les heures (TIME)
+
+    Convention choisie pour la fenêtre horaire (recommandée) :
+    - Si heure_min et heure_max sont fournis, on garde les sessions qui CHEVAUCHENT la fenêtre :
+        session.end_time > heure_min AND session.start_time < heure_max
+      (ex: fenêtre 18-20, cours 19-21 -> inclus)
+
+    - Si seulement heure_min : on garde les sessions dont end_time > heure_min
+    - Si seulement heure_max : on garde les sessions dont start_time < heure_max
+    """
+    # Période par dates
+    q = q.filter(SessionModel.jour >= start_date, SessionModel.jour < end_date)
+
+    # Fenêtre horaire optionnelle
+    if heure_min is not None and heure_max is not None:
+        q = q.filter(SessionModel.end_time > heure_min, SessionModel.start_time < heure_max)
+    elif heure_min is not None:
+        q = q.filter(SessionModel.end_time > heure_min)
+    elif heure_max is not None:
+        q = q.filter(SessionModel.start_time < heure_max)
+
+    return q
+
+
+def _sessions_in_scope(
+    db: Session,
+    start: datetime,
+    end: datetime,
+    heure_min: Optional[time] = None,
+    heure_max: Optional[time] = None,
+    ue_codes: Optional[List[str]] = None,
+):
+    """
+    Récupère les sessions dans la période (dates) + fenêtre horaire optionnelle.
+    Permet aussi de restreindre à une liste d'UE (utile pour rapport étudiant).
+    """
+    start_date, end_date = _assert_valid_period(start, end)
+    _assert_valid_time_window(heure_min, heure_max)
+
+    q = db.query(SessionModel)
+
+    if ue_codes:
+        q = q.filter(SessionModel.ue_code.in_(ue_codes))
+
+    q = _apply_period_and_time_window(q, start_date, end_date, heure_min, heure_max)
+    return q.all()
+
+
+def _aggregate_presence_hours(presences: List[Presence]) -> Dict[str, float]:
+    """
+    Agrège les heures comptées en fonction du statut.
+    """
+    heures_suivies = 0.0
+    heures_excusees_parallele = 0.0
+    heures_abs_justifiees = 0.0
+    heures_abs_non_justifiees = 0.0
+
+    for p in presences:
+        h = float(p.heures_comptees or 0.0)
+        if p.status == PresenceStatusEnum.PRESENT:
+            heures_suivies += h
+        elif p.status == PresenceStatusEnum.EXCUSE_PARALLELE:
+            heures_excusees_parallele += h
+        elif p.status == PresenceStatusEnum.ABSENCE_JUSTIFIEE:
+            heures_abs_justifiees += h
+        elif p.status == PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE:
+            heures_abs_non_justifiees += h
+
+    return {
+        "heures_suivies": heures_suivies,
+        "heures_excusees_parallele": heures_excusees_parallele,
+        "heures_abs_justifiees": heures_abs_justifiees,
+        "heures_abs_non_justifiees": heures_abs_non_justifiees,
+    }
+
+
+# ============================================================
+# 1. CRUD UEs
+# ============================================================
 
 @router.post("/ues", response_model=UEOut, tags=["secretariat"])
 async def create_ue(
@@ -97,7 +207,6 @@ async def create_ue(
         raise HTTPException(status_code=400, detail="UE existe déjà.")
 
     ue = UE(**payload.dict())
-
     db.add(ue)
     db.commit()
     db.refresh(ue)
@@ -134,10 +243,6 @@ async def delete_ue(
 ):
     """
     Supprime une UE.
-
-    Attention :
-      - en production, il faudrait traiter les effets de bord
-        sur les sessions, inscriptions, etc.
     """
     ue = db.get(UE, code)
     if not ue:
@@ -193,11 +298,6 @@ async def assign_teacher_ue(
 ):
     """
     Associe un professeur à une UE.
-
-    Invariants :
-      - le professeur doit exister et être de rôle PROFESSEUR
-      - l'UE doit exister
-      - le lien ne doit pas déjà exister
     """
     prof = db.get(User, payload.user_matricule)
     if not prof or prof.role != RoleEnum.PROFESSEUR:
@@ -233,16 +333,20 @@ async def create_session(
 
     Invariants :
       - l'UE doit exister
-      - si un professeur est indiqué, il doit exister et être PROFESSEUR
+      - le professeur doit exister et être PROFESSEUR
+      - end_time doit être > start_time
     """
     ue = db.get(UE, payload.ue_code)
     if not ue:
         raise HTTPException(status_code=404, detail="UE introuvable.")
 
-    if payload.prof_matricule:
-        prof = db.get(User, payload.prof_matricule)
-        if not prof or prof.role != RoleEnum.PROFESSEUR:
-            raise HTTPException(status_code=404, detail="Professeur introuvable ou rôle incorrect.")
+    prof = db.get(User, payload.prof_matricule)
+    if not prof or prof.role != RoleEnum.PROFESSEUR:
+        raise HTTPException(status_code=404, detail="Professeur introuvable ou rôle incorrect.")
+
+    # Validation horaire (métier)
+    if payload.end_time <= payload.start_time:
+        raise HTTPException(status_code=400, detail="end_time doit être strictement > start_time.")
 
     session = SessionModel(**payload.dict())
     db.add(session)
@@ -261,6 +365,8 @@ async def list_presences(
     ue_code: Optional[str] = None,
     start: Optional[datetime] = None,
     end: Optional[datetime] = None,
+    heure_min: Optional[time] = None,
+    heure_max: Optional[time] = None,
     current_sec: User = Depends(require_secretariat),
     db: Session = Depends(get_db),
 ):
@@ -268,9 +374,8 @@ async def list_presences(
     Consultation globale des présences avec filtres :
       - par étudiant (student_matricule)
       - par UE (ue_code)
-      - par période [start, end[ (dates de session)
-
-    Retourne la liste des objets Presence.
+      - par période [start, end[ (DATES via SessionModel.jour)
+      - optionnellement par fenêtre horaire (TIME) : heure_min / heure_max
     """
     q = db.query(Presence).join(SessionModel, Presence.session_id == SessionModel.id)
 
@@ -278,13 +383,15 @@ async def list_presences(
         q = q.filter(Presence.student_matricule == student_matricule)
     if ue_code:
         q = q.filter(SessionModel.ue_code == ue_code)
-    if start:
-        q = q.filter(SessionModel.start_time >= start)
-    if end:
-        q = q.filter(SessionModel.start_time < end)
 
-    presences = q.all()
-    return presences
+    if start and end:
+        start_date, end_date = _assert_valid_period(start, end)
+        _assert_valid_time_window(heure_min, heure_max)
+        q = _apply_period_and_time_window(q, start_date, end_date, heure_min, heure_max)
+    elif start or end:
+        raise HTTPException(status_code=400, detail="Fournis start ET end ensemble (période).")
+
+    return q.all()
 
 
 # ============================================================
@@ -295,59 +402,28 @@ async def list_presences(
 async def generate_global_report(
     start: datetime,
     end: datetime,
+    heure_min: Optional[time] = None,
+    heure_max: Optional[time] = None,
     current_sec: User = Depends(require_secretariat),
     db: Session = Depends(get_db),
 ):
     """
     Génère un rapport global (scope = 'GLOBAL') pour la période [start, end[.
+    Optionnellement filtre sur une fenêtre horaire.
 
-    Calculs :
-      - heures_inscrites : somme des durées de TOUTES les sessions dans l’intervalle
-      - heures_suivies : somme des heures_comptees des présences status = PRESENT
-      - heures_excusees_parallele : somme status = EXCUSE_PARALLELE
-      - heures_abs_justifiees : somme status = ABSENCE_JUSTIFIEE
-      - heures_abs_non_justifiees : somme status = ABSENCE_NON_JUSTIFIEE
+    - start/end : servent à définir l'intervalle de dates (via .date())
+    - heure_min/heure_max : fenêtre horaire (TIME) facultative
     """
-    assert start < end, "La période fournie est invalide : start doit être < end."
-
-    # 1. Sessions dans la période
-    sessions = (
-        db.query(SessionModel)
-        .filter(
-            SessionModel.start_time >= start,
-            SessionModel.start_time < end,
-        )
-        .all()
-    )
-    assert isinstance(sessions, list)
+    sessions = _sessions_in_scope(db, start, end, heure_min=heure_min, heure_max=heure_max)
 
     heures_inscrites = float(sum(float(s.duree_heures or 0.0) for s in sessions))
     session_ids = [s.id for s in sessions]
 
-    # 2. Présences associées
     presences: List[Presence] = []
     if session_ids:
-        presences = (
-            db.query(Presence)
-            .filter(Presence.session_id.in_(session_ids))
-            .all()
-        )
+        presences = db.query(Presence).filter(Presence.session_id.in_(session_ids)).all()
 
-    heures_suivies = 0.0
-    heures_excusees_parallele = 0.0
-    heures_abs_justifiees = 0.0
-    heures_abs_non_justifiees = 0.0
-
-    for p in presences:
-        h = float(p.heures_comptees or 0.0)
-        if p.status == PresenceStatusEnum.PRESENT:
-            heures_suivies += h
-        elif p.status == PresenceStatusEnum.EXCUSE_PARALLELE:
-            heures_excusees_parallele += h
-        elif p.status == PresenceStatusEnum.ABSENCE_JUSTIFIEE:
-            heures_abs_justifiees += h
-        elif p.status == PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE:
-            heures_abs_non_justifiees += h
+    agg = _aggregate_presence_hours(presences)
 
     report = Report(
         scope="GLOBAL",
@@ -356,17 +432,12 @@ async def generate_global_report(
         periode_debut=start,
         periode_fin=end,
         heures_inscrites=heures_inscrites,
-        heures_suivies=heures_suivies,
-        heures_excusees_parallele=heures_excusees_parallele,
-        heures_abs_justifiees=heures_abs_justifiees,
-        heures_abs_non_justifiees=heures_abs_non_justifiees,
+        heures_suivies=agg["heures_suivies"],
+        heures_excusees_parallele=agg["heures_excusees_parallele"],
+        heures_abs_justifiees=agg["heures_abs_justifiees"],
+        heures_abs_non_justifiees=agg["heures_abs_non_justifiees"],
         generated_by=current_sec.matricule,
     )
-
-    # Invariants importants
-    assert report.scope == "GLOBAL"
-    assert report.heures_inscrites >= 0.0
-    assert report.heures_suivies >= 0.0
 
     db.add(report)
     db.commit()
@@ -374,32 +445,22 @@ async def generate_global_report(
     return report
 
 
-@router.post(
-    "/reports/global/by-ue",
-    response_model=List[GlobalUeStats],
-    tags=["secretariat"],
-)
+@router.post("/reports/global/by-ue", response_model=List[GlobalUeStats], tags=["secretariat"])
 async def generate_global_report_by_ue(
     start: datetime,
     end: datetime,
+    heure_min: Optional[time] = None,
+    heure_max: Optional[time] = None,
     current_sec: User = Depends(require_secretariat),
     db: Session = Depends(get_db),
 ):
     """
     Statistiques globales agrégées PAR UE sur la période [start, end[.
+    + fenêtre horaire optionnelle.
     """
-    assert start < end, "La période fournie est invalide : start doit être < end."
+    sessions = _sessions_in_scope(db, start, end, heure_min=heure_min, heure_max=heure_max)
 
-    sessions = (
-        db.query(SessionModel)
-        .filter(
-            SessionModel.start_time >= start,
-            SessionModel.start_time < end,
-        )
-        .all()
-    )
-
-    ue_sessions_map = {}  # ue_code -> [sessions]
+    ue_sessions_map: Dict[str, List[SessionModel]] = {}
     for s in sessions:
         ue_sessions_map.setdefault(s.ue_code, []).append(s)
 
@@ -411,30 +472,12 @@ async def generate_global_report_by_ue(
 
         presences: List[Presence] = []
         if session_ids:
-            presences = (
-                db.query(Presence)
-                .filter(Presence.session_id.in_(session_ids))
-                .all()
-            )
+            presences = db.query(Presence).filter(Presence.session_id.in_(session_ids)).all()
 
-        heures_suivies = 0.0
-        heures_excusees_parallele = 0.0
-        heures_abs_justifiees = 0.0
-        heures_abs_non_justifiees = 0.0
-
-        for p in presences:
-            h = float(p.heures_comptees or 0.0)
-            if p.status == PresenceStatusEnum.PRESENT:
-                heures_suivies += h
-            elif p.status == PresenceStatusEnum.EXCUSE_PARALLELE:
-                heures_excusees_parallele += h
-            elif p.status == PresenceStatusEnum.ABSENCE_JUSTIFIEE:
-                heures_abs_justifiees += h
-            elif p.status == PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE:
-                heures_abs_non_justifiees += h
+        agg = _aggregate_presence_hours(presences)
 
         ue_obj = db.get(UE, ue_code)
-        ue_intitule = getattr(ue_obj, "intitule", None) if ue_obj else None
+        ue_intitule = ue_obj.nom if ue_obj else None  # IMPORTANT : champ = nom
         bloc = getattr(ue_obj, "bloc", None) if ue_obj else None
 
         results.append(
@@ -443,45 +486,34 @@ async def generate_global_report_by_ue(
                 ue_intitule=ue_intitule,
                 bloc=str(bloc) if bloc is not None else None,
                 heures_inscrites=heures_inscrites,
-                heures_suivies=heures_suivies,
-                heures_excusees_parallele=heures_excusees_parallele,
-                heures_abs_justifiees=heures_abs_justifiees,
-                heures_abs_non_justifiees=heures_abs_non_justifiees,
+                heures_suivies=agg["heures_suivies"],
+                heures_excusees_parallele=agg["heures_excusees_parallele"],
+                heures_abs_justifiees=agg["heures_abs_justifiees"],
+                heures_abs_non_justifiees=agg["heures_abs_non_justifiees"],
             )
         )
 
     return results
 
 
-@router.post(
-    "/reports/global/by-professor",
-    response_model=List[GlobalProfessorStats],
-    tags=["secretariat"],
-)
+@router.post("/reports/global/by-professor", response_model=List[GlobalProfessorStats], tags=["secretariat"])
 async def generate_global_report_by_professor(
     start: datetime,
     end: datetime,
+    heure_min: Optional[time] = None,
+    heure_max: Optional[time] = None,
     current_sec: User = Depends(require_secretariat),
     db: Session = Depends(get_db),
 ):
     """
     Statistiques globales agrégées PAR PROFESSEUR sur la période [start, end[.
+    + fenêtre horaire optionnelle.
     """
-    assert start < end, "La période fournie est invalide : start doit être < end."
+    sessions = _sessions_in_scope(db, start, end, heure_min=heure_min, heure_max=heure_max)
 
-    sessions = (
-        db.query(SessionModel)
-        .filter(
-            SessionModel.start_time >= start,
-            SessionModel.start_time < end,
-        )
-        .all()
-    )
-
-    prof_sessions_map = {}  # prof_matricule -> [sessions]
+    prof_sessions_map: Dict[str, List[SessionModel]] = {}
     for s in sessions:
-        prof_mat = s.prof_matricule
-        prof_sessions_map.setdefault(prof_mat, []).append(s)
+        prof_sessions_map.setdefault(s.prof_matricule, []).append(s)
 
     results: List[GlobalProfessorStats] = []
 
@@ -491,27 +523,9 @@ async def generate_global_report_by_professor(
 
         presences: List[Presence] = []
         if session_ids:
-            presences = (
-                db.query(Presence)
-                .filter(Presence.session_id.in_(session_ids))
-                .all()
-            )
+            presences = db.query(Presence).filter(Presence.session_id.in_(session_ids)).all()
 
-        heures_suivies = 0.0
-        heures_excusees_parallele = 0.0
-        heures_abs_justifiees = 0.0
-        heures_abs_non_justifiees = 0.0
-
-        for p in presences:
-            h = float(p.heures_comptees or 0.0)
-            if p.status == PresenceStatusEnum.PRESENT:
-                heures_suivies += h
-            elif p.status == PresenceStatusEnum.EXCUSE_PARALLELE:
-                heures_excusees_parallele += h
-            elif p.status == PresenceStatusEnum.ABSENCE_JUSTIFIEE:
-                heures_abs_justifiees += h
-            elif p.status == PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE:
-                heures_abs_non_justifiees += h
+        agg = _aggregate_presence_hours(presences)
 
         prof = db.get(User, prof_mat)
         prof_nom = getattr(prof, "nom", None) if prof else None
@@ -523,111 +537,82 @@ async def generate_global_report_by_professor(
                 prof_nom=prof_nom,
                 prof_prenom=prof_prenom,
                 heures_inscrites=heures_inscrites,
-                heures_suivies=heures_suivies,
-                heures_excusees_parallele=heures_excusees_parallele,
-                heures_abs_justifiees=heures_abs_justifiees,
-                heures_abs_non_justifiees=heures_abs_non_justifiees,
+                heures_suivies=agg["heures_suivies"],
+                heures_excusees_parallele=agg["heures_excusees_parallele"],
+                heures_abs_justifiees=agg["heures_abs_justifiees"],
+                heures_abs_non_justifiees=agg["heures_abs_non_justifiees"],
             )
         )
 
     return results
 
 
-@router.post(
-    "/reports/global/by-bloc",
-    response_model=List[GlobalBlocStats],
-    tags=["secretariat"],
-)
+@router.post("/reports/global/by-bloc", response_model=List[GlobalBlocStats], tags=["secretariat"])
 async def generate_global_report_by_bloc(
     start: datetime,
     end: datetime,
+    heure_min: Optional[time] = None,
+    heure_max: Optional[time] = None,
     current_sec: User = Depends(require_secretariat),
     db: Session = Depends(get_db),
 ):
     """
     Statistiques globales agrégées PAR BLOC (UE.bloc) sur la période [start, end[.
+    + fenêtre horaire optionnelle.
     """
-    assert start < end, "La période fournie est invalide : start doit être < end."
+    sessions = _sessions_in_scope(db, start, end, heure_min=heure_min, heure_max=heure_max)
 
-    sessions = (
-        db.query(SessionModel)
-        .filter(
-            SessionModel.start_time >= start,
-            SessionModel.start_time < end,
-        )
-        .all()
-    )
-
-    ue_cache = {}   # ue_code -> UE
-    bloc_stats = {} # bloc -> dict de cumuls
+    ue_cache: Dict[str, Optional[UE]] = {}
+    bloc_stats: Dict[str, Dict[str, object]] = {}
 
     for s in sessions:
         ue_code = s.ue_code
         if ue_code not in ue_cache:
             ue_cache[ue_code] = db.get(UE, ue_code)
+
         ue_obj = ue_cache[ue_code]
         bloc_val = getattr(ue_obj, "bloc", "INCONNU") if ue_obj else "INCONNU"
+        bloc_key = str(bloc_val)
 
-        if bloc_val not in bloc_stats:
-            bloc_stats[bloc_val] = {
+        if bloc_key not in bloc_stats:
+            bloc_stats[bloc_key] = {
                 "heures_inscrites": 0.0,
-                "heures_suivies": 0.0,
-                "heures_excusees_parallele": 0.0,
-                "heures_abs_justifiees": 0.0,
-                "heures_abs_non_justifiees": 0.0,
                 "session_ids": [],
             }
 
-        bloc_stats[bloc_val]["heures_inscrites"] += float(s.duree_heures or 0.0)
-        bloc_stats[bloc_val]["session_ids"].append(s.id)
+        bloc_stats[bloc_key]["heures_inscrites"] += float(s.duree_heures or 0.0)
+        bloc_stats[bloc_key]["session_ids"].append(s.id)
 
-    # Présences par bloc
-    for bloc_val, data in bloc_stats.items():
-        session_ids = data["session_ids"]
-        if not session_ids:
-            continue
-
-        presences = (
-            db.query(Presence)
-            .filter(Presence.session_id.in_(session_ids))
-            .all()
-        )
-
-        for p in presences:
-            h = float(p.heures_comptees or 0.0)
-            if p.status == PresenceStatusEnum.PRESENT:
-                data["heures_suivies"] += h
-            elif p.status == PresenceStatusEnum.EXCUSE_PARALLELE:
-                data["heures_excusees_parallele"] += h
-            elif p.status == PresenceStatusEnum.ABSENCE_JUSTIFIEE:
-                data["heures_abs_justifiees"] += h
-            elif p.status == PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE:
-                data["heures_abs_non_justifiees"] += h
-
+    # Présences agrégées par bloc
     results: List[GlobalBlocStats] = []
+    for bloc_key, data in bloc_stats.items():
+        session_ids = data["session_ids"]
+        presences: List[Presence] = []
+        if session_ids:
+            presences = db.query(Presence).filter(Presence.session_id.in_(session_ids)).all()
 
-    for bloc_val, data in bloc_stats.items():
+        agg = _aggregate_presence_hours(presences)
+
         results.append(
             GlobalBlocStats(
-                bloc=str(bloc_val),
-                heures_inscrites=data["heures_inscrites"],
-                heures_suivies=data["heures_suivies"],
-                heures_excusees_parallele=data["heures_excusees_parallele"],
-                heures_abs_justifiees=data["heures_abs_justifiees"],
-                heures_abs_non_justifiees=data["heures_abs_non_justifiees"],
+                bloc=bloc_key,
+                heures_inscrites=float(data["heures_inscrites"]),
+                heures_suivies=agg["heures_suivies"],
+                heures_excusees_parallele=agg["heures_excusees_parallele"],
+                heures_abs_justifiees=agg["heures_abs_justifiees"],
+                heures_abs_non_justifiees=agg["heures_abs_non_justifiees"],
             )
         )
 
     return results
 
 
-@router.post(
-    "/reports/global/export/csv",
-    tags=["secretariat"],
-)
+@router.post("/reports/global/export/csv", tags=["secretariat"])
 async def export_global_report_csv(
     start: datetime,
     end: datetime,
+    heure_min: Optional[time] = None,
+    heure_max: Optional[time] = None,
     current_sec: User = Depends(require_secretariat),
     db: Session = Depends(get_db),
 ):
@@ -637,20 +622,28 @@ async def export_global_report_csv(
       - le détail par UE
       - le détail par PROFESSEUR
       - le détail par BLOC
+    + fenêtre horaire optionnelle.
     """
-    global_report = await generate_global_report(start, end, current_sec, db)
-    ue_stats = await generate_global_report_by_ue(start, end, current_sec, db)
-    prof_stats = await generate_global_report_by_professor(start, end, current_sec, db)
-    bloc_stats = await generate_global_report_by_bloc(start, end, current_sec, db)
+    global_report = await generate_global_report(start, end, heure_min, heure_max, current_sec, db)
+    ue_stats = await generate_global_report_by_ue(start, end, heure_min, heure_max, current_sec, db)
+    prof_stats = await generate_global_report_by_professor(start, end, heure_min, heure_max, current_sec, db)
+    bloc_stats = await generate_global_report_by_bloc(start, end, heure_min, heure_max, current_sec, db)
 
     output = io.StringIO()
     writer = csv.writer(output, delimiter=";")
 
-    # GLOBAL
+    # En-tête période
     writer.writerow(["=== RAPPORT GLOBAL ==="])
-    writer.writerow(["Periode debut", "Periode fin"])
-    writer.writerow([global_report.periode_debut.isoformat(), global_report.periode_fin.isoformat()])
+    writer.writerow(["Periode debut", "Periode fin", "heure_min", "heure_max"])
+    writer.writerow([
+        global_report.periode_debut.isoformat(),
+        global_report.periode_fin.isoformat(),
+        heure_min.isoformat() if heure_min else "",
+        heure_max.isoformat() if heure_max else "",
+    ])
     writer.writerow([])
+
+    # Synthèse GLOBAL
     writer.writerow([
         "heures_inscrites",
         "heures_suivies",
@@ -747,7 +740,6 @@ async def export_global_report_csv(
     output.close()
 
     filename = f"rapport_global_{start.date()}_{end.date()}.csv"
-
     return Response(
         content=csv_content,
         media_type="text/csv",
@@ -759,52 +751,42 @@ async def export_global_report_csv(
 # 6. Rapports par étudiant (scope = 'ETUDIANT')
 # ============================================================
 
-@router.post(
-    "/reports/student/{student_matricule}",
-    response_model=ReportOut,
-    tags=["secretariat"],
-)
+@router.post("/reports/student/{student_matricule}", response_model=ReportOut, tags=["secretariat"])
 async def generate_student_report(
     student_matricule: str,
     start: datetime,
     end: datetime,
+    heure_min: Optional[time] = None,
+    heure_max: Optional[time] = None,
     current_sec: User = Depends(require_secretariat),
     db: Session = Depends(get_db),
 ):
     """
     Génère un rapport synthétique pour un étudiant donné sur la période [start, end[.
+    + fenêtre horaire optionnelle.
     """
-    assert start < end, "La période fournie est invalide : start doit être < end."
+    # Validation période + existence étudiant
+    _assert_valid_period(start, end)
+    _assert_valid_time_window(heure_min, heure_max)
 
     student = db.get(User, student_matricule)
     if not student or student.role != RoleEnum.ETUDIANT:
         raise HTTPException(status_code=404, detail="Étudiant introuvable ou rôle incorrect.")
 
     # UEs suivies
-    ue_links = (
-        db.query(StudentUE)
-        .filter(StudentUE.user_matricule == student_matricule)
-        .all()
-    )
+    ue_links = db.query(StudentUE).filter(StudentUE.user_matricule == student_matricule).all()
     ue_codes = [l.ue_code for l in ue_links]
 
     if not ue_codes:
         heures_inscrites = 0.0
-        heures_suivies = 0.0
-        heures_excusees_parallele = 0.0
-        heures_abs_justifiees = 0.0
-        heures_abs_non_justifiees = 0.0
+        agg = {
+            "heures_suivies": 0.0,
+            "heures_excusees_parallele": 0.0,
+            "heures_abs_justifiees": 0.0,
+            "heures_abs_non_justifiees": 0.0,
+        }
     else:
-        sessions = (
-            db.query(SessionModel)
-            .filter(
-                SessionModel.ue_code.in_(ue_codes),
-                SessionModel.start_time >= start,
-                SessionModel.start_time < end,
-            )
-            .all()
-        )
-
+        sessions = _sessions_in_scope(db, start, end, heure_min=heure_min, heure_max=heure_max, ue_codes=ue_codes)
         heures_inscrites = float(sum(float(s.duree_heures or 0.0) for s in sessions))
         session_ids = [s.id for s in sessions]
 
@@ -818,22 +800,7 @@ async def generate_student_report(
                 )
                 .all()
             )
-
-        heures_suivies = 0.0
-        heures_excusees_parallele = 0.0
-        heures_abs_justifiees = 0.0
-        heures_abs_non_justifiees = 0.0
-
-        for p in presences:
-            h = float(p.heures_comptees or 0.0)
-            if p.status == PresenceStatusEnum.PRESENT:
-                heures_suivies += h
-            elif p.status == PresenceStatusEnum.EXCUSE_PARALLELE:
-                heures_excusees_parallele += h
-            elif p.status == PresenceStatusEnum.ABSENCE_JUSTIFIEE:
-                heures_abs_justifiees += h
-            elif p.status == PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE:
-                heures_abs_non_justifiees += h
+        agg = _aggregate_presence_hours(presences)
 
     report = Report(
         scope="ETUDIANT",
@@ -842,15 +809,12 @@ async def generate_student_report(
         periode_debut=start,
         periode_fin=end,
         heures_inscrites=heures_inscrites,
-        heures_suivies=heures_suivies,
-        heures_excusees_parallele=heures_excusees_parallele,
-        heures_abs_justifiees=heures_abs_justifiees,
-        heures_abs_non_justifiees=heures_abs_non_justifiees,
+        heures_suivies=agg["heures_suivies"],
+        heures_excusees_parallele=agg["heures_excusees_parallele"],
+        heures_abs_justifiees=agg["heures_abs_justifiees"],
+        heures_abs_non_justifiees=agg["heures_abs_non_justifiees"],
         generated_by=current_sec.matricule,
     )
-
-    assert report.scope == "ETUDIANT"
-    assert report.student_matricule == student_matricule
 
     db.add(report)
     db.commit()
@@ -867,39 +831,30 @@ async def generate_student_report_by_ue(
     student_matricule: str,
     start: datetime,
     end: datetime,
+    heure_min: Optional[time] = None,
+    heure_max: Optional[time] = None,
     current_sec: User = Depends(require_secretariat),
     db: Session = Depends(get_db),
 ):
     """
     Statistiques détaillées PAR UE pour un étudiant donné sur la période [start, end[.
+    + fenêtre horaire optionnelle.
     """
-    assert start < end, "La période fournie est invalide : start doit être < end."
+    _assert_valid_period(start, end)
+    _assert_valid_time_window(heure_min, heure_max)
 
     student = db.get(User, student_matricule)
     if not student or student.role != RoleEnum.ETUDIANT:
         raise HTTPException(status_code=404, detail="Étudiant introuvable ou rôle incorrect.")
 
-    ue_links = (
-        db.query(StudentUE)
-        .filter(StudentUE.user_matricule == student_matricule)
-        .all()
-    )
+    ue_links = db.query(StudentUE).filter(StudentUE.user_matricule == student_matricule).all()
     ue_codes = [l.ue_code for l in ue_links]
-
     if not ue_codes:
         return []
 
-    sessions = (
-        db.query(SessionModel)
-        .filter(
-            SessionModel.ue_code.in_(ue_codes),
-            SessionModel.start_time >= start,
-            SessionModel.start_time < end,
-        )
-        .all()
-    )
+    sessions = _sessions_in_scope(db, start, end, heure_min=heure_min, heure_max=heure_max, ue_codes=ue_codes)
 
-    ue_sessions_map = {}  # ue_code -> [sessions]
+    ue_sessions_map: Dict[str, List[SessionModel]] = {}
     for s in sessions:
         ue_sessions_map.setdefault(s.ue_code, []).append(s)
 
@@ -920,24 +875,10 @@ async def generate_student_report_by_ue(
                 .all()
             )
 
-        heures_suivies = 0.0
-        heures_excusees_parallele = 0.0
-        heures_abs_justifiees = 0.0
-        heures_abs_non_justifiees = 0.0
-
-        for p in presences:
-            h = float(p.heures_comptees or 0.0)
-            if p.status == PresenceStatusEnum.PRESENT:
-                heures_suivies += h
-            elif p.status == PresenceStatusEnum.EXCUSE_PARALLELE:
-                heures_excusees_parallele += h
-            elif p.status == PresenceStatusEnum.ABSENCE_JUSTIFIEE:
-                heures_abs_justifiees += h
-            elif p.status == PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE:
-                heures_abs_non_justifiees += h
+        agg = _aggregate_presence_hours(presences)
 
         ue_obj = db.get(UE, ue_code)
-        ue_intitule = getattr(ue_obj, "intitule", None) if ue_obj else None
+        ue_intitule = ue_obj.nom if ue_obj else None  # IMPORTANT : champ = nom
         bloc = getattr(ue_obj, "bloc", None) if ue_obj else None
 
         results.append(
@@ -947,42 +888,48 @@ async def generate_student_report_by_ue(
                 ue_intitule=ue_intitule,
                 bloc=str(bloc) if bloc is not None else None,
                 heures_inscrites=heures_inscrites,
-                heures_suivies=heures_suivies,
-                heures_excusees_parallele=heures_excusees_parallele,
-                heures_abs_justifiees=heures_abs_justifiees,
-                heures_abs_non_justifiees=heures_abs_non_justifiees,
+                heures_suivies=agg["heures_suivies"],
+                heures_excusees_parallele=agg["heures_excusees_parallele"],
+                heures_abs_justifiees=agg["heures_abs_justifiees"],
+                heures_abs_non_justifiees=agg["heures_abs_non_justifiees"],
             )
         )
 
     return results
 
 
-@router.post(
-    "/reports/student/{student_matricule}/export/csv",
-    tags=["secretariat"],
-)
+@router.post("/reports/student/{student_matricule}/export/csv", tags=["secretariat"])
 async def export_student_report_csv(
     student_matricule: str,
     start: datetime,
     end: datetime,
+    heure_min: Optional[time] = None,
+    heure_max: Optional[time] = None,
     current_sec: User = Depends(require_secretariat),
     db: Session = Depends(get_db),
 ):
     """
     Exporte en CSV le rapport synthétique + le détail par UE
     pour un étudiant donné sur la période [start, end[.
+    + fenêtre horaire optionnelle.
     """
-    global_report = await generate_student_report(student_matricule, start, end, current_sec, db)
-    ue_stats = await generate_student_report_by_ue(student_matricule, start, end, current_sec, db)
+    student_report = await generate_student_report(student_matricule, start, end, heure_min, heure_max, current_sec, db)
+    ue_stats = await generate_student_report_by_ue(student_matricule, start, end, heure_min, heure_max, current_sec, db)
 
     output = io.StringIO()
     writer = csv.writer(output, delimiter=";")
 
     writer.writerow(["=== RAPPORT ETUDIANT ==="])
     writer.writerow(["Etudiant", student_matricule])
-    writer.writerow(["Periode debut", "Periode fin"])
-    writer.writerow([global_report.periode_debut.isoformat(), global_report.periode_fin.isoformat()])
+    writer.writerow(["Periode debut", "Periode fin", "heure_min", "heure_max"])
+    writer.writerow([
+        student_report.periode_debut.isoformat(),
+        student_report.periode_fin.isoformat(),
+        heure_min.isoformat() if heure_min else "",
+        heure_max.isoformat() if heure_max else "",
+    ])
     writer.writerow([])
+
     writer.writerow([
         "heures_inscrites",
         "heures_suivies",
@@ -991,11 +938,11 @@ async def export_student_report_csv(
         "heures_abs_non_justifiees",
     ])
     writer.writerow([
-        global_report.heures_inscrites,
-        global_report.heures_suivies,
-        global_report.heures_excusees_parallele,
-        global_report.heures_abs_justifiees,
-        global_report.heures_abs_non_justifiees,
+        student_report.heures_inscrites,
+        student_report.heures_suivies,
+        student_report.heures_excusees_parallele,
+        student_report.heures_abs_justifiees,
+        student_report.heures_abs_non_justifiees,
     ])
 
     writer.writerow([])
@@ -1010,6 +957,7 @@ async def export_student_report_csv(
         "heures_abs_justifiees",
         "heures_abs_non_justifiees",
     ])
+
     for s in ue_stats:
         writer.writerow([
             s.ue_code,
@@ -1026,7 +974,6 @@ async def export_student_report_csv(
     output.close()
 
     filename = f"rapport_etudiant_{student_matricule}_{start.date()}_{end.date()}.csv"
-
     return Response(
         content=csv_content,
         media_type="text/csv",
