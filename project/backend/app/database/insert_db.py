@@ -34,6 +34,7 @@ from passlib.hash import pbkdf2_sha256 # pour hasher le mot de passe admin
 # =========================
 from sqlalchemy.orm import Session  # objet Session pour manipuler la BDD
 from sqlalchemy import or_          # pour faire des filtres OR dans les requêtes
+from decimal import Decimal, ROUND_HALF_UP  # pour les calculs précis de durées
 
 # =========================
 # Modèles applicatifs
@@ -695,6 +696,31 @@ def normalize_room_name(name: str) -> str:
 
     return name
 
+def is_distance_location(location_raw: Optional[str]) -> bool:
+    """
+    Retourne True si la LOCATION ICS correspond à un cours à distance.
+    """
+    if not location_raw:
+        return False  # vide = inconnu, pas distanciel
+
+    text = location_raw.strip().lower()
+
+    keywords = [
+        "a distance",
+        "à distance",
+        "distanciel",
+        "teams",
+        "zoom",
+        "en ligne",
+        "online",
+        "virtuel",
+    ]
+
+    return any(k in text for k in keywords)
+
+def session_location_nom(location_raw: Optional[str], location: Optional[Location]) -> Optional[str]:
+    return None if is_distance_location(location_raw) else (location.nom if location else None)
+
 def get_or_create_location(db: Session, location_raw: Optional[str]) -> Optional[Location]:
     """
     Construit / récupère une Location (salle) à partir de la chaine LOCATION
@@ -718,9 +744,10 @@ def get_or_create_location(db: Session, location_raw: Optional[str]) -> Optional
         return None
 
     # Cas "A DISTANCE" => pas de salle stockée dans locations
-    if loc_str.strip().upper().startswith("A DISTANCE"):
-        logger.info("[Location] 'A DISTANCE' détecté -> aucune entrée dans 'locations'.")
+    if is_distance_location(location_raw):
+        logger.info("[Location] distanciel détecté -> aucune entrée dans 'locations'.")
         return None
+
 
     nom_brut = loc_str
 
@@ -860,7 +887,9 @@ def import_ics_file(db: Session, ics_path: str) -> None:
         dtstart = component.get("DTSTART").dt
         dtend = component.get("DTEND").dt
         summary = str(component.get("SUMMARY", "")).strip()
-        location_raw = str(component.get("LOCATION", "")).strip()
+        loc_prop = component.get("LOCATION")
+        location_raw = str(loc_prop).strip() if loc_prop is not None else ""
+
 
         desc_prop = component.get("DESCRIPTION")
         description_raw = str(desc_prop) if desc_prop is not None else ""
@@ -902,7 +931,9 @@ def import_ics_file(db: Session, ics_path: str) -> None:
             skipped += 1
             continue
 
-        duree_heures = (end_naive - start_naive).total_seconds() / 3600.0
+        seconds = Decimal((end_naive - start_naive).total_seconds())
+        duree_heures = (seconds / Decimal("3600")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
 
         # =========================
         # Extraction groupe + UE
@@ -975,33 +1006,40 @@ def import_ics_file(db: Session, ics_path: str) -> None:
             logger.info(f"[UE] bloc mis à jour pour {ue.code} -> '{bloc_label}'")
 
         # Récupérer / créer la salle
-        location = get_or_create_location(db, location_raw)
+        is_dist = is_distance_location(location_raw)
+        location = None if is_dist else get_or_create_location(db, location_raw)
+        loc_nom_session = None if is_dist else (location.nom if location else None)
+
 
         # Déterminer CM/TP selon summary + location
         session_type = infer_session_type(summary, location_raw)
 
         # Préparation des valeurs pour les champs jour / heures
-        jour_str = start_naive.strftime("%d-%m-%Y")     # ex: "19-02-2026"
+        jour_date = start_naive.date()                   
         start_time_only = start_naive.time()            # ex: 18:00:00
         end_time_only = end_naive.time()                # ex: 20:00:00
 
         # Détection de doublon (mêmes champs clés)
-        existing = (
-            db.query(SessionModel)
-            .filter(
-                SessionModel.ue_code == ue.code,
-                SessionModel.location_nom == (location.nom if location else None),
-                SessionModel.jour == jour_str,
-                SessionModel.start_time == start_time_only,
-                SessionModel.end_time == end_time_only,
-            )
-            .first()
-        )
+        filters = [
+            SessionModel.ue_code == ue.code,
+            SessionModel.jour == jour_date,
+            SessionModel.is_distance == is_dist,
+            SessionModel.start_time == start_time_only,
+            SessionModel.end_time == end_time_only,
+        ]
+
+        if loc_nom_session is None:
+            filters.append(SessionModel.location_nom.is_(None))  # IS NULL
+        else:
+            filters.append(SessionModel.location_nom == loc_nom_session)
+
+        existing = db.query(SessionModel).filter(*filters).first()
+
         if existing:
             logger.info(
                 f"[Skip existant] Session déjà présente pour "
                 f"{location.nom if location else 'NULL'} "
-                f"{jour_str} {start_time_only}–{end_time_only}"
+                f"{jour_date} {start_time_only}–{end_time_only}"
             )
             continue
 
@@ -1009,7 +1047,8 @@ def import_ics_file(db: Session, ics_path: str) -> None:
         session_obj = SessionModel(
             ue_code=ue.code,
             prof_matricule=None,
-            location_nom=location.nom if location else None,
+            is_distance=is_dist,  
+            location_nom=loc_nom_session,
             session_type=session_type,
             jour=start_naive.date(),
             start_time=start_time_only,     # time(18, 0, 0)

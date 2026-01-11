@@ -1,9 +1,12 @@
-from datetime import datetime, timezone
+from __future__ import annotations
+
+from datetime import datetime, timezone, date, time
+from decimal import Decimal
 import enum
 import uuid
+from typing import Optional, Any, Dict
 
 from sqlalchemy import (
-    Column,
     String,
     Integer,
     Date,
@@ -16,13 +19,16 @@ from sqlalchemy import (
     UniqueConstraint,
 )
 from sqlalchemy.dialects.mysql import JSON
-from sqlalchemy.orm import declarative_base, relationship
+from sqlalchemy.orm import declarative_base, relationship, Mapped, mapped_column
+import sqlalchemy as sa
 
 Base = declarative_base()
+
 
 # petite fonction utilitaire pour avoir un datetime en UTC **avec timezone**
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
 
 # =========================
 # ENUMS selon ton schéma
@@ -67,19 +73,27 @@ class JustifTypeEnum(str, enum.Enum):
 class User(Base):
     __tablename__ = "users"
 
-    matricule = Column(String(30), primary_key=True)  # PK
-    nom = Column(String(100), nullable=False)
-    prenom = Column(String(100), nullable=False)
-    email = Column(String(150), unique=True, nullable=False, index=True)
-    password_hash = Column(String(255), nullable=False)
-    role = Column(Enum(RoleEnum), nullable=False)
-    status = Column(Enum(UserStatusEnum), nullable=False, default=UserStatusEnum.PENDING)
-    date_naissance = Column(Date, nullable=True)
-    created_at = Column(DateTime, default=utcnow, nullable=False)
-    updated_at = Column(DateTime, default=utcnow, onupdate=utcnow, nullable=True)
+    matricule: Mapped[str] = mapped_column(String(30), primary_key=True)  # PK
+    nom: Mapped[str] = mapped_column(String(100), nullable=False)
+    prenom: Mapped[str] = mapped_column(String(100), nullable=False)
+    email: Mapped[str] = mapped_column(String(150), unique=True, nullable=False, index=True)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    role: Mapped[RoleEnum] = mapped_column(Enum(RoleEnum), nullable=False)
+    status: Mapped[UserStatusEnum] = mapped_column(
+        Enum(UserStatusEnum),
+        nullable=False,
+        default=UserStatusEnum.PENDING,
+    )
+    date_naissance: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    updated_at: Mapped[Optional[datetime]] = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=True)
 
     # Relations
-    sessions_enseignees = relationship("Session", back_populates="professeur", foreign_keys="Session.prof_matricule")
+    sessions_enseignees = relationship(
+        "Session",
+        back_populates="professeur",
+        foreign_keys="Session.prof_matricule",
+    )
 
     student_ues = relationship("StudentUE", back_populates="student")
     teacher_ues = relationship("TeacherUE", back_populates="teacher")
@@ -95,13 +109,13 @@ class User(Base):
 class UE(Base):
     __tablename__ = "ues"
 
-    code = Column(String(20), primary_key=True)  # PK
-    nom = Column(String(255), nullable=False)
-    credits = Column(Integer, nullable=True)
-    bloc = Column(String(20), nullable=True)
-    quadri = Column(Integer, nullable=True)
-    nb_heures_cm = Column(Numeric(5, 2), nullable=True)   # decimal
-    nb_heures_tp = Column(Numeric(5, 2), nullable=True)   # decimal
+    code: Mapped[str] = mapped_column(String(20), primary_key=True)  # PK
+    nom: Mapped[str] = mapped_column(String(255), nullable=False)
+    credits: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    bloc: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    quadri: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    nb_heures_cm: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2), nullable=True)
+    nb_heures_tp: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2), nullable=True)
 
     # Relations
     sessions = relationship("Session", back_populates="ue")
@@ -120,10 +134,10 @@ class UE(Base):
 class Location(Base):
     __tablename__ = "locations"
 
-    nom = Column(String(100), primary_key=True)  # PK
-    type_salle = Column(String(50), nullable=True)
-    capacite = Column(Integer, nullable=True)
-    batiment = Column(String(100), nullable=True)
+    nom: Mapped[str] = mapped_column(String(100), primary_key=True)  # PK
+    type_salle: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
+    capacite: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    batiment: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
 
     # Relations
     sessions = relationship("Session", back_populates="location")
@@ -136,25 +150,26 @@ class Location(Base):
 class Session(Base):
     __tablename__ = "sessions"
 
-    # Dans l'UML : id : UUID
-    # On mappe sur String(10) (format UUID texte)
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
 
-    ue_code = Column(String(20), ForeignKey("ues.code"), nullable=False)
-    prof_matricule = Column(String(30), ForeignKey("users.matricule"), nullable=True)
-    location_nom = Column(String(100), ForeignKey("locations.nom"), nullable=True)
+    ue_code: Mapped[str] = mapped_column(String(20), ForeignKey("ues.code"), nullable=False)
+    prof_matricule: Mapped[Optional[str]] = mapped_column(String(30), ForeignKey("users.matricule"), nullable=True)
 
-    session_type = Column(Enum(SessionTypeEnum), nullable=False)
-    jour = Column(Date, nullable=False)
-    start_time = Column(Time, nullable=False)
-    end_time = Column(Time, nullable=False)
-    duree_heures = Column(Numeric(5, 2), nullable=True)
-    groupe = Column(String(50), nullable=True)
+    is_distance: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, server_default=sa.text("0"))
+
+    location_nom: Mapped[Optional[str]] = mapped_column(String(100), ForeignKey("locations.nom"), nullable=True)
+    session_type: Mapped[SessionTypeEnum] = mapped_column(Enum(SessionTypeEnum), nullable=False)
+    jour: Mapped[date] = mapped_column(Date, nullable=False)
+    start_time: Mapped[time] = mapped_column(Time, nullable=False)
+    end_time: Mapped[time] = mapped_column(Time, nullable=False)
+    duree_heures: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2), nullable=True)
+    groupe: Mapped[Optional[str]] = mapped_column(String(50), nullable=True)
 
     __table_args__ = (
         UniqueConstraint(
             "ue_code",
             "jour",
+            "is_distance",
             "location_nom",
             "start_time",
             "end_time",
@@ -178,8 +193,8 @@ class Session(Base):
 class StudentUE(Base):
     __tablename__ = "student_ues"
 
-    user_matricule = Column(String(30), ForeignKey("users.matricule"), primary_key=True)
-    ue_code = Column(String(20), ForeignKey("ues.code"), primary_key=True)
+    user_matricule: Mapped[str] = mapped_column(String(30), ForeignKey("users.matricule"), primary_key=True)
+    ue_code: Mapped[str] = mapped_column(String(20), ForeignKey("ues.code"), primary_key=True)
 
     # Relations
     student = relationship("User", back_populates="student_ues")
@@ -193,8 +208,8 @@ class StudentUE(Base):
 class TeacherUE(Base):
     __tablename__ = "teacher_ues"
 
-    user_matricule = Column(String(30), ForeignKey("users.matricule"), primary_key=True)
-    ue_code = Column(String(20), ForeignKey("ues.code"), primary_key=True)
+    user_matricule: Mapped[str] = mapped_column(String(30), ForeignKey("users.matricule"), primary_key=True)
+    ue_code: Mapped[str] = mapped_column(String(20), ForeignKey("ues.code"), primary_key=True)
 
     # Relations
     teacher = relationship("User", back_populates="teacher_ues")
@@ -208,16 +223,16 @@ class TeacherUE(Base):
 class SessionCode(Base):
     __tablename__ = "session_codes"
 
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))  # UUID
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
 
-    session_id = Column(String(36), ForeignKey("sessions.id"), nullable=False)
-    ue_code = Column(String(20), ForeignKey("ues.code"), nullable=False)
+    session_id: Mapped[str] = mapped_column(String(36), ForeignKey("sessions.id"), nullable=False)
+    ue_code: Mapped[str] = mapped_column(String(20), ForeignKey("ues.code"), nullable=False)
 
-    nonce = Column(String(255), nullable=False)
-    signature = Column(String(255), nullable=False)
-    expires_at = Column(DateTime, nullable=False)
-    consumed = Column(Boolean, default=False, nullable=False)
-    consumed_at = Column(DateTime, nullable=True)
+    nonce: Mapped[str] = mapped_column(String(255), nullable=False)
+    signature: Mapped[str] = mapped_column(String(255), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    consumed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    consumed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
 
     __table_args__ = (
         UniqueConstraint(
@@ -239,14 +254,14 @@ class SessionCode(Base):
 class Presence(Base):
     __tablename__ = "presences"
 
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))  # UUID
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
 
-    student_matricule = Column(String(30), ForeignKey("users.matricule"), nullable=False)
-    session_id = Column(String(36), ForeignKey("sessions.id"), nullable=False)
+    student_matricule: Mapped[str] = mapped_column(String(30), ForeignKey("users.matricule"), nullable=False)
+    session_id: Mapped[str] = mapped_column(String(36), ForeignKey("sessions.id"), nullable=False)
 
-    status = Column(Enum(PresenceStatusEnum), nullable=False)
-    heures_comptees = Column(Numeric(5, 2), nullable=True)
-    horodatage = Column(DateTime, default=utcnow, nullable=False)
+    status: Mapped[PresenceStatusEnum] = mapped_column(Enum(PresenceStatusEnum), nullable=False)
+    heures_comptees: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2), nullable=True)
+    horodatage: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
 
     __table_args__ = (
         UniqueConstraint(
@@ -269,14 +284,14 @@ class Presence(Base):
 class JustificationDocument(Base):
     __tablename__ = "justification_documents"
 
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))  # UUID
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
 
-    presence_id = Column(String(36), ForeignKey("presences.id"), nullable=False)
+    presence_id: Mapped[str] = mapped_column(String(36), ForeignKey("presences.id"), nullable=False)
 
-    justif_type = Column(Enum(JustifTypeEnum), nullable=False)
-    fichier_ref = Column(String(255), nullable=False)
-    intitule = Column(String(255), nullable=False)
-    date_depot = Column(DateTime, default=utcnow, nullable=False)
+    justif_type: Mapped[JustifTypeEnum] = mapped_column(Enum(JustifTypeEnum), nullable=False)
+    fichier_ref: Mapped[str] = mapped_column(String(255), nullable=False)
+    intitule: Mapped[str] = mapped_column(String(255), nullable=False)
+    date_depot: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
 
     # Relations
     presence = relationship("Presence", back_populates="justifications")
@@ -289,27 +304,27 @@ class JustificationDocument(Base):
 class Report(Base):
     __tablename__ = "reports"
 
-    id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))  # UUID
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
 
-    scope = Column(String(50), nullable=False)  # 'UE' / 'ETUDIANT' / 'GLOBAL'
+    scope: Mapped[str] = mapped_column(String(50), nullable=False)  # 'UE' / 'ETUDIANT' / 'GLOBAL'
 
-    student_matricule = Column(String(30), ForeignKey("users.matricule"), nullable=True)
-    ue_code = Column(String(20), ForeignKey("ues.code"), nullable=True)
+    student_matricule: Mapped[Optional[str]] = mapped_column(String(30), ForeignKey("users.matricule"), nullable=True)
+    ue_code: Mapped[Optional[str]] = mapped_column(String(20), ForeignKey("ues.code"), nullable=True)
 
-    periode_debut = Column(DateTime, nullable=False)
-    periode_fin = Column(DateTime, nullable=False)
+    periode_debut: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    periode_fin: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
-    heures_inscrites = Column(Numeric(6, 2), nullable=True)
-    heures_suivies = Column(Numeric(6, 2), nullable=True)
-    heures_excusees_parallele = Column(Numeric(6, 2), nullable=True)
-    heures_abs_justifiees = Column(Numeric(6, 2), nullable=True)
-    heures_abs_non_justifiees = Column(Numeric(6, 2), nullable=True)
+    heures_inscrites: Mapped[Optional[Decimal]] = mapped_column(Numeric(6, 2), nullable=True)
+    heures_suivies: Mapped[Optional[Decimal]] = mapped_column(Numeric(6, 2), nullable=True)
+    heures_excusees_parallele: Mapped[Optional[Decimal]] = mapped_column(Numeric(6, 2), nullable=True)
+    heures_abs_justifiees: Mapped[Optional[Decimal]] = mapped_column(Numeric(6, 2), nullable=True)
+    heures_abs_non_justifiees: Mapped[Optional[Decimal]] = mapped_column(Numeric(6, 2), nullable=True)
 
-    par_type_cm = Column(JSON, nullable=True)
-    par_type_tp = Column(JSON, nullable=True)
+    par_type_cm: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
+    par_type_tp: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
 
-    generated_by = Column(String(30), ForeignKey("users.matricule"), nullable=False)
-    date_generation = Column(DateTime, default=utcnow, nullable=False)
+    generated_by: Mapped[str] = mapped_column(String(30), ForeignKey("users.matricule"), nullable=False)
+    date_generation: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
 
     # Relations
     ue = relationship("UE", back_populates="reports")

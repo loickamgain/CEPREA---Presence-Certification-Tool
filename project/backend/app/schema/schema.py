@@ -1,9 +1,10 @@
 # schemas.py
 
-from datetime import date, datetime
-from typing import Optional, List, Dict, Any
-
 from pydantic import BaseModel, ConfigDict
+from datetime import date, datetime, time
+from typing import Optional, List, Dict, Any
+from decimal import Decimal
+
 
 from .models import (
     RoleEnum,
@@ -61,7 +62,7 @@ class UserUpdate(BaseModel):
 
 class UserOut(UserBase):
     created_at: datetime
-    updated_at: datetime
+    updated_at: Optional[datetime]
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -121,12 +122,14 @@ class UEOut(UEBase):
 
 class LocationBase(BaseModel):
     nom: str
+    type_salle: Optional[str] = None
     capacite: Optional[int] = None
     batiment: Optional[str] = None
 
 
 class LocationCreate(BaseModel):
     nom: str
+    type_salle: Optional[str] = None
     capacite: Optional[int] = None
     batiment: Optional[str] = None
 
@@ -147,37 +150,40 @@ class LocationOut(LocationBase):
 
 class SessionBase(BaseModel):
     ue_code: str
-    prof_matricule: str
+    prof_matricule: Optional[str] = None
+    is_distance: bool = False
     location_nom: Optional[str] = None
     session_type: SessionTypeEnum
     jour: date
-    start_time: datetime
-    end_time: datetime
-    duree_heures: Optional[float] = None
+    start_time: time
+    end_time: time
+    duree_heures: Optional[Decimal] = None
     groupe: Optional[str] = None
 
 
 class SessionCreate(BaseModel):
     ue_code: str
-    prof_matricule: str
+    prof_matricule: Optional[str] = None
+    is_distance: bool = False
     location_nom: Optional[str] = None
     session_type: SessionTypeEnum
     jour: date
-    start_time: datetime
-    end_time: datetime
-    duree_heures: Optional[float] = None
+    start_time: time
+    end_time: time
+    duree_heures: Optional[Decimal] = None
     groupe: Optional[str] = None
 
 
 class SessionUpdate(BaseModel):
     ue_code: Optional[str] = None
     prof_matricule: Optional[str] = None
+    is_distance: Optional[bool] = None
     location_nom: Optional[str] = None
     session_type: Optional[SessionTypeEnum] = None
     jour: Optional[date] = None
-    start_time: Optional[datetime] = None
-    end_time: Optional[datetime] = None
-    duree_heures: Optional[float] = None
+    start_time: Optional[time] = None
+    end_time: Optional[time] = None
+    duree_heures: Optional[Decimal] = None
     groupe: Optional[str] = None
 
 
