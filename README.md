@@ -103,15 +103,6 @@ Le projet **CEPREA** propose un système informatique simple combinant **technol
 
 ```bash
 docker compose up --build
-
-### API disponible
-```bash
-
-### Documentation Swagger :
-```bash
-http://localhost:8000/docs
-
-
 ---
 
 ### 🗃️ Initialisation de la base de données
