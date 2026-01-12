@@ -86,11 +86,18 @@ Le projet **CEPREA** propose un système informatique simple combinant **technol
 ```text
 app/
 ├── core/              # sécurité, dépendances (auth, rôles)
-├── database/          # configuration DB
+├── database/          # configuration DB, engines sync/async
 ├── route/             # routes API par rôle
-├── schema/            # modèles et schémas
+│   ├── auth.py
+│   ├── student.py
+│   ├── professor.py
+│   ├── secretariat.py
+│   └── admin.py
+├── schema/
+│   ├── models.py      # modèles SQLAlchemy
+│   └── schema.py      # schémas Pydantic
 ├── main.py            # point d’entrée FastAPI
 insert_db.py           # initialisation DB + import ADE
-docker-compose.yml
 requirements.txt
+docker-compose.yml
 README.md
