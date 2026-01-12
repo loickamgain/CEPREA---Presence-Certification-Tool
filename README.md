@@ -74,6 +74,16 @@ Le projet **CEPREA** propose un système informatique simple combinant **technol
 - Authentification JWT
 - Hashage des mots de passe avec bcrypt
 
+### Frontend Web
+- JavaScript
+- Architecture client web (dossier `frontend_web`)
+- Consommation de l’API REST
+
+### Frontend Mobile
+- React Native
+- Scan de QR code
+- Application dédiée aux étudiants
+
 ### Données académiques
 - Import automatique des calendriers ADE (.ics)
 - Création des sessions, salles et liens professeur ↔ UE
@@ -84,20 +94,48 @@ Le projet **CEPREA** propose un système informatique simple combinant **technol
 ## 🗂️ Structure du projet
 
 ```text
-app/
-├── core/              # sécurité, dépendances (auth, rôles)
-├── database/          # configuration DB, engines sync/async
-├── route/             # routes API par rôle
-│   ├── auth.py
-│   ├── student.py
-│   ├── professor.py
-│   ├── secretariat.py
-│   └── admin.py
-├── schema/
-│   ├── models.py      # modèles SQLAlchemy
-│   └── schema.py      # schémas Pydantic
-├── main.py            # point d’entrée FastAPI
-insert_db.py           # initialisation DB + import ADE
-requirements.txt
-docker-compose.yml
-README.md
+project/
+├── backend/
+│   ├── alembic/                 # migrations de base de données
+│   ├── app/
+│   │   ├── core/                # sécurité, dépendances (auth, rôles)
+│   │   ├── database/            # configuration DB, engines sync/async
+│   │   ├── route/               # routes API par rôle
+│   │   │   ├── auth.py
+│   │   │   ├── student.py
+│   │   │   ├── professor.py
+│   │   │   ├── secretariat.py
+│   │   │   └── admin.py
+│   │   ├── schema/
+│   │   │   ├── models.py        # modèles SQLAlchemy
+│   │   │   └── schema.py        # schémas Pydantic
+│   │   └── main.py              # point d’entrée FastAPI
+│   │
+│   ├── insert_db.py              # initialisation DB + import ADE
+│   ├── requirements.txt
+│   ├── Dockerfile
+│   ├── alembic.ini
+│   └── .env.docker
+│
+├── frontend_mobile/
+│   ├── App.js
+│   ├── package.json
+│   └── package-lock.json
+│
+├── frontend_web/
+│   ├── src/
+│   ├── Dockerfile
+│   ├── package.json
+│   └── package-lock.json
+│
+├── static/
+├── templates/
+├── tests/
+├── utilitaires/
+├── commande.txt
+│
+├── docker-compose.yml
+├── README.md
+├── README.txt
+├── LICENSE
+└── .gitignore
