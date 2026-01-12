@@ -103,7 +103,6 @@ Le projet **CEPREA** propose un système informatique simple combinant **technol
 
 ```bash
 docker compose up --build
----
 
 ### 🗃️ Initialisation de la base de données
 
