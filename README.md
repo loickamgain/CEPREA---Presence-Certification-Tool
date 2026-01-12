@@ -139,3 +139,39 @@ project/
 ├── README.txt
 ├── LICENSE
 └── .gitignore
+
+---
+
+## 🚀 Installation et lancement
+
+### Prérequis
+
+- Python ≥ 3.11  
+- MySQL  
+- Docker & Docker Compose (recommandé)
+
+### Lancement avec Docker
+
+```bash
+docker compose up --build
+
+### API disponible
+```bash
+
+### Documentation Swagger :
+```bash
+http://localhost:8000/docs
+
+
+---
+
+### 🗃️ Initialisation de la base de données
+
+Le script suivant :
+
+- crée l’administrateur,
+- insère les UE,
+- importe les calendriers ADE.
+
+```bash
+docker compose exec api python insert_db.py
