@@ -49,7 +49,9 @@ services:
       - "8080:8080"
 
   frontend_web:
-    build: ./frontend_web
+    build: 
+      context: ./frontend_web
+      dockerfile: Dockerfile.prod
     container_name: ceprea_frontend_web
     restart: unless-stopped
     working_dir: /app
@@ -62,8 +64,7 @@ services:
     environment:
       - CHOKIDAR_USEPOLLING=true
     depends_on:
-      api:
-        condition: service_started
+      - api
 
 volumes:
   mysql_data:

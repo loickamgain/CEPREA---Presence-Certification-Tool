@@ -3,25 +3,16 @@
 # -----------------------------
 FROM node:20-alpine
 
-# Dossier de travail
 WORKDIR /app
 
-# -----------------------------
-#  Copier et installer dépendances
-# -----------------------------
+# Installer dépendances
 COPY package*.json ./
 RUN npm install
 
-# -----------------------------
-#  Copier le code source React
-# -----------------------------
+# Copier le code source React
 COPY . .
 
-# Exposer le port du serveur React
 EXPOSE 3000
 
-# -----------------------------
-#  Commande pour lancer React
-#  (Create React App)
-# -----------------------------
+# Serveur DEV (Create React App)
 CMD ["npm", "start"]
