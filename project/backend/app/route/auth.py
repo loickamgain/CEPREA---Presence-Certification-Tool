@@ -7,13 +7,11 @@ Routes d'authentification CEPREA :
 - /auth/logout   : endpoint de logout "stateless" (pour le front)
 """
 
-import re
-import unicodedata
-from datetime import date
-
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.security import (
@@ -24,7 +22,14 @@ from app.core.security import (
 from app.core.deps import get_current_active_user
 from app.database.database import get_db
 from app.schema.models import User, UserStatusEnum, RoleEnum
-from app.schema.schema import UserOut
+from app.schema.schema import UserOut, UserRegister
+from app.core.identity import (
+    normalize_nom_for_db,
+    normalize_prenom_for_db,
+    build_ceprea_email,
+    build_matricule,
+)
+
 
 router = APIRouter()
 
@@ -32,23 +37,6 @@ router = APIRouter()
 # =====================================================
 # 1. Modèles Pydantic pour l'auth
 # =====================================================
-
-class UserRegister(BaseModel):
-    """
-    Schéma utilisé pour l'inscription d'un utilisateur NON ADMIN.
-    Le client fournit :
-      - nom
-      - prenom
-      - date_naissance
-      - password
-      - role (ETUDIANT, PROFESSEUR, SECRETARIAT)
-    """
-    nom: str
-    prenom: str
-    date_naissance: date
-    password: str
-    role: RoleEnum
-
 
 class LoginResponse(BaseModel):
     """
@@ -68,92 +56,6 @@ class LoginResponse(BaseModel):
 # =====================================================
 # 2. Fonctions utilitaires : normalisation & génération
 # =====================================================
-
-def _normalize_nom_for_db(nom: str) -> str:
-    """
-    Nom stocké en BD : tout en MAJUSCULES.
-    """
-    assert isinstance(nom, str) and nom.strip(), "nom doit être une chaîne non vide"
-    return nom.strip().upper()
-
-
-def _normalize_prenom_for_db(prenom: str) -> str:
-    """
-    Prénom stocké en BD : première lettre en majuscule, reste en minuscules.
-    """
-    assert isinstance(prenom, str) and prenom.strip(), "prenom doit être une chaîne non vide"
-    prenom = prenom.strip().lower()
-    return prenom[0].upper() + prenom[1:]
-
-
-def _normalize_for_email_local_part(s: str) -> str:
-    """
-    Normalise une chaîne pour la partie locale d'un email :
-      - supprime les accents
-      - met en minuscules
-      - supprime les caractères non alphanumériques
-    """
-    assert isinstance(s, str) and s.strip(), "s doit être une chaîne non vide"
-    s = s.strip().lower()
-    s = unicodedata.normalize("NFKD", s)
-    s = s.encode("ascii", "ignore").decode("ascii")
-    s = re.sub(r"[^a-z0-9]", "", s)
-    return s
-
-
-def _build_ceprea_email(prenom: str, nom: str, role: RoleEnum) -> str:
-    """
-    Construit l'email institutionnel :
-
-        première lettre du premier prénom
-        + premier nom en entier
-        (le tout normalisé et en minuscules)
-        + @student.ceprea.be | @teacher.ceprea.be | @secretariat.ceprea.be
-    """
-    assert prenom.strip() and nom.strip(), "prenom et nom doivent être fournis pour l'email"
-
-    first_prenom = prenom.strip().split()[0]
-    first_nom = nom.strip().split()[0]
-
-    first_letter = first_prenom[0]
-    local_part_raw = (first_letter + first_nom).lower()
-    local_part = _normalize_for_email_local_part(local_part_raw)
-
-    if role == RoleEnum.ETUDIANT:
-        domain = "student.ceprea.be"
-    elif role == RoleEnum.PROFESSEUR:
-        domain = "teacher.ceprea.be"
-    elif role == RoleEnum.SECRETARIAT:
-        domain = "secretariat.ceprea.be"
-    else:
-        # ADMIN ne passe pas par ce flux
-        raise ValueError("Rôle ADMIN non autorisé pour la génération d'email.")
-
-    return f"{local_part}@{domain}"
-
-
-def _build_matricule(date_naissance: date, role: RoleEnum) -> str:
-    """
-    Construit le matricule :
-
-      - ETUDIANT   : STUDddmmyy
-      - SECRETARIAT: SECRddmmyy
-      - PROFESSEUR : PROFddmmyy
-    """
-    assert isinstance(date_naissance, date), "date_naissance doit être un date"
-    ddmmyy = date_naissance.strftime("%d%m%y")
-
-    if role == RoleEnum.ETUDIANT:
-        prefix = "STUD"
-    elif role == RoleEnum.SECRETARIAT:
-        prefix = "SECR"
-    elif role == RoleEnum.PROFESSEUR:
-        prefix = "PROF"
-    else:
-        raise ValueError("Rôle ADMIN non autorisé pour la génération de matricule.")
-
-    return f"{prefix}{ddmmyy}"
-
 
 def _dashboard_path_for_role(role: RoleEnum) -> str:
     """
@@ -199,10 +101,16 @@ async def register_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="L'inscription via cette route n'est pas autorisée pour le rôle ADMIN.",
         )
+    
+    if len(payload.password) < 8:
+        raise HTTPException(
+            status_code=400,
+            detail="Mot de passe trop court (min 8).",
+        )
 
     # Normalisation pour stockage BD
-    nom_db = _normalize_nom_for_db(payload.nom)
-    prenom_db = _normalize_prenom_for_db(payload.prenom)
+    nom_db = normalize_nom_for_db(payload.nom)
+    prenom_db = normalize_prenom_for_db(payload.prenom)
 
     # 1) Vérification existence "mêmes entrées"
     same_user = (
@@ -225,56 +133,91 @@ async def register_user(
             ),
         )
 
-    # 2) Génération email & matricule
-    email = _build_ceprea_email(payload.prenom, payload.nom, payload.role)
-    matricule = _build_matricule(payload.date_naissance, payload.role)
+    # 2) Génération base email & matricule
+    base_email = build_ceprea_email(payload.prenom, payload.nom, payload.role)   # ex: lkamgain@student.ceprea.be
+    base_matricule = build_matricule(payload.date_naissance, payload.role)      # ex: STUD180302
 
-    # 3) Vérification unicité email / matricule
-    existing_id = (
-        db.query(User)
-        .filter((User.email == email) | (User.matricule == matricule))
-        .first()
-    )
-    if existing_id:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=(
-                "Un utilisateur avec cet email ou ce matricule existe déjà. "
-                "Contactez le secrétariat pour régulariser la situation."
-            ),
-        )
+    # Sanity checks sur les bases
+    assert isinstance(base_email, str) and "@" in base_email and base_email == base_email.lower()
+    assert isinstance(base_matricule, str) and base_matricule.isupper()
+    assert payload.role in {RoleEnum.ETUDIANT, RoleEnum.PROFESSEUR, RoleEnum.SECRETARIAT}
 
-    # 4) Hash du mot de passe
+    local, domain = base_email.split("@", 1)
+    assert local and domain and "." in domain
+
+    # 3) Hash du mot de passe (une seule fois)
     password_hash = get_password_hash(payload.password)
+    assert isinstance(password_hash, str) and len(password_hash) > 20
 
-    # 5) Création de l'utilisateur (statut PENDING)
-    user = User(
-        matricule=matricule,
-        nom=nom_db,
-        prenom=prenom_db,
-        email=email,
-        password_hash=password_hash,
-        role=payload.role,
-        status=UserStatusEnum.PENDING,
-        date_naissance=payload.date_naissance,
+    # 4) Création robuste avec suffixes
+    max_tries = 200
+    for attempt in range(1, max_tries + 1):
+        if attempt == 1:
+            email_candidate = base_email
+            matricule_candidate = base_matricule
+        else:
+            email_candidate = f"{local}{attempt}@{domain}"
+            matricule_candidate = f"{base_matricule}-{attempt}"
+
+        email_candidate = email_candidate.lower()
+
+        assert email_candidate == email_candidate.lower()
+        assert matricule_candidate.startswith(base_matricule)
+        assert len(matricule_candidate) <= 30
+
+        exists = (
+            db.query(User)
+            .filter(
+                (User.email == email_candidate)
+                | (User.matricule == matricule_candidate)
+            )
+            .first()
+        )
+        if exists:
+            continue
+
+        user = User(
+            matricule=matricule_candidate,
+            nom=nom_db,
+            prenom=prenom_db,
+            email=email_candidate,
+            password_hash=password_hash,
+            role=payload.role,
+            status=UserStatusEnum.PENDING,
+            date_naissance=payload.date_naissance,
+        )
+        # Sanity checks objet User avant INSERT
+        assert user.nom == nom_db
+        assert user.prenom == prenom_db
+        assert user.email == email_candidate
+        assert user.matricule == matricule_candidate
+        assert user.role == payload.role
+        assert user.status == UserStatusEnum.PENDING
+        assert user.date_naissance == payload.date_naissance
+
+        try:
+            db.add(user)
+            db.flush()   # force INSERT -> détecte collisions uniques
+            db.commit()
+            db.refresh(user)
+
+            # Sanity checks post-insert
+            assert user.matricule == matricule_candidate
+            assert user.email == email_candidate
+            assert user.created_at is not None
+            assert user.updated_at is not None
+
+            return user
+
+        except IntegrityError:
+            db.rollback()
+            continue
+
+    raise HTTPException(
+        status_code=500,
+        detail="Impossible de générer un email/matricule unique après plusieurs tentatives. Contactez le secrétariat.",
     )
 
-    # Sanity checks
-    assert user.matricule == matricule
-    assert user.email == email
-    assert user.nom == nom_db
-    assert user.prenom == prenom_db
-    assert user.role == payload.role
-
-    db.add(user)
-    db.commit()
-    db.refresh(user)
-
-    # À ce stade, le front affichera un message du style :
-    # "Inscription réussie. Votre compte doit être activé par l'administration,
-    #  puis vous pourrez vous connecter avec : email = ..., matricule = ..."
-
-    return user
 
 
 # =====================================================
@@ -303,13 +246,18 @@ async def login(
       - après login réussi, utiliser dashboard_path pour rediriger
         vers le tableau de bord correspondant au rôle.
     """
-    identifier = form_data.username
+    identifier = form_data.username.strip()
+    identifier_lower = identifier.lower()
 
     user = (
         db.query(User)
-        .filter((User.email == identifier) | (User.matricule == identifier))
+        .filter(
+            (func.lower(User.email) == identifier_lower)
+            | (User.matricule == identifier.upper())
+        )
         .first()
     )
+
 
     if not user or not verify_password(form_data.password, user.password_hash):
         raise HTTPException(

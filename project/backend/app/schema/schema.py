@@ -1,41 +1,31 @@
 # schemas.py
 
-from pydantic import BaseModel, ConfigDict
+# ============================================================
+# Standard library
+# ============================================================
 from datetime import date, datetime, time
-from typing import Optional, List, Dict, Any
 from decimal import Decimal
+from typing import Any, Dict, List, Optional
 
+# ============================================================
+# Third-party libraries
+# ============================================================
+from pydantic import BaseModel, ConfigDict, Field
 
+# ============================================================
+# Application models
+# ============================================================
 from .models import (
-    RoleEnum,
-    UserStatusEnum,
-    SessionTypeEnum,
-    PresenceStatusEnum,
     JustifTypeEnum,
+    PresenceStatusEnum,
+    RoleEnum,
+    SessionTypeEnum,
+    UserStatusEnum,
 )
 
 # =====================================================
 # USER
 # =====================================================
-
-class UserBase(BaseModel):
-    matricule: str
-    nom: str
-    prenom: str
-    email: str
-    role: RoleEnum
-    status: UserStatusEnum
-    date_naissance: Optional[date] = None
-
-
-class UserCreate(BaseModel):
-    matricule: str
-    nom: str
-    prenom: str
-    email: str
-    password: str  # mot de passe en clair côté API, hashé ensuite dans le backend
-    role: RoleEnum
-    date_naissance: Optional[date] = None
 
 class UserRegister(BaseModel):
     """
@@ -59,13 +49,22 @@ class UserUpdate(BaseModel):
     status: Optional[UserStatusEnum] = None
     date_naissance: Optional[date] = None
 
+class UserOut(BaseModel):
+    """
+    Représentation complète d'un utilisateur renvoyée par l'API.
+    """
+    matricule: str
+    nom: str
+    prenom: str
+    email: str
+    role: RoleEnum
+    status: UserStatusEnum
+    date_naissance: date
 
-class UserOut(UserBase):
     created_at: datetime
-    updated_at: Optional[datetime]
+    updated_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
-
 
 
 # Version allégée pour imbriquer dans d'autres schémas
@@ -78,10 +77,21 @@ class UserMini(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+class UserSelfUpdate(BaseModel):
+    """
+    Données que l'étudiant et le professeur sont autorisés à modifier lui-même.
 
+    On ne permet PAS la modification de :
+      - matricule
+      - email institutionnel
+      - rôle
+      - statut
+    """
+    nom: Optional[str] = None
+    prenom: Optional[str] = None
 
 # =====================================================
-# UE
+# UEd
 # =====================================================
 
 class UEBase(BaseModel):
@@ -90,26 +100,20 @@ class UEBase(BaseModel):
     credits: Optional[int] = None
     bloc: Optional[str] = None
     quadri: Optional[int] = None
-    nb_heures_cm: Optional[float] = None
-    nb_heures_tp: Optional[float] = None
+    nb_heures_cm: Optional[Decimal] = None
+    nb_heures_tp: Optional[Decimal] = None
 
 
-class UECreate(BaseModel):
-    code: str
-    nom: str
-    credits: Optional[int] = None
-    bloc: Optional[str] = None
-    quadri: Optional[int] = None
-    nb_heures_cm: Optional[float] = None
-    nb_heures_tp: Optional[float] = None
+class UECreate(UEBase):
+    pass
 
 class UEUpdate(BaseModel):
     nom: Optional[str] = None
     credits: Optional[int] = None
     bloc: Optional[str] = None
     quadri: Optional[int] = None
-    nb_heures_cm: Optional[float] = None
-    nb_heures_tp: Optional[float] = None
+    nb_heures_cm: Optional[Decimal] = None
+    nb_heures_tp: Optional[Decimal] = None
 
 class UEOut(UEBase):
     model_config = ConfigDict(from_attributes=True)
@@ -150,7 +154,6 @@ class LocationOut(LocationBase):
 
 class SessionBase(BaseModel):
     ue_code: str
-    prof_matricule: Optional[str] = None
     is_distance: bool = False
     location_nom: Optional[str] = None
     session_type: SessionTypeEnum
@@ -163,7 +166,6 @@ class SessionBase(BaseModel):
 
 class SessionCreate(BaseModel):
     ue_code: str
-    prof_matricule: Optional[str] = None
     is_distance: bool = False
     location_nom: Optional[str] = None
     session_type: SessionTypeEnum
@@ -176,7 +178,6 @@ class SessionCreate(BaseModel):
 
 class SessionUpdate(BaseModel):
     ue_code: Optional[str] = None
-    prof_matricule: Optional[str] = None
     is_distance: Optional[bool] = None
     location_nom: Optional[str] = None
     session_type: Optional[SessionTypeEnum] = None
@@ -191,9 +192,9 @@ class SessionOut(SessionBase):
     id: str
     # On peut inclure quelques infos détaillées si on veut
     # ue: Optional[UEOut] = None
-    # professeur: Optional[UserMini] = None
     # location: Optional[LocationOut] = None
-
+    location_key: str 
+    profs: List[UserMini] = Field(default_factory=list)
     model_config = ConfigDict(from_attributes=True)
 
 
@@ -236,7 +237,6 @@ class TeacherUEOut(TeacherUEBase):
 
 class SessionCodeBase(BaseModel):
     session_id: str
-    ue_code: str
     nonce: str
     signature: str
     expires_at: datetime
@@ -246,7 +246,6 @@ class SessionCodeBase(BaseModel):
 
 class SessionCodeCreate(BaseModel):
     session_id: str
-    ue_code: str
     nonce: str
     signature: str
     expires_at: datetime
@@ -267,7 +266,7 @@ class PresenceBase(BaseModel):
     student_matricule: str
     session_id: str
     status: PresenceStatusEnum
-    heures_comptees: Optional[float] = None
+    heures_comptees: Optional[Decimal] = None
     horodatage: datetime
 
 
@@ -275,7 +274,7 @@ class PresenceCreate(BaseModel):
     student_matricule: str
     session_id: str
     status: PresenceStatusEnum
-    heures_comptees: Optional[float] = None
+    heures_comptees: Optional[Decimal] = None
 
 
 class PresenceUpdate(BaseModel):
@@ -283,7 +282,7 @@ class PresenceUpdate(BaseModel):
     Payload pour mettre à jour une présence existante.
     """
     status: Optional[PresenceStatusEnum] = None
-    heures_comptees: Optional[float] = None
+    heures_comptees: Optional[Decimal] = None
 
 
 class PresenceOut(PresenceBase):
@@ -339,12 +338,11 @@ class ReportBase(BaseModel):
     periode_debut: datetime
     periode_fin: datetime
 
-    heures_inscrites: Optional[float] = None
-    heures_suivies: Optional[float] = None
-    heures_excusees_parallele: Optional[float] = None
-    heures_abs_justifiees: Optional[float] = None
-    heures_abs_non_justifiees: Optional[float] = None
-
+    heures_inscrites: Optional[Decimal] = None
+    heures_suivies: Optional[Decimal] = None
+    heures_excusees_parallele: Optional[Decimal] = None
+    heures_abs_justifiees: Optional[Decimal] = None
+    heures_abs_non_justifiees: Optional[Decimal] = None
     par_type_cm: Optional[Dict[str, Any]] = None
     par_type_tp: Optional[Dict[str, Any]] = None
 
@@ -370,21 +368,6 @@ class ReportOut(ReportBase):
 # Modèles Pydantic spécifiques au module étudiant
 # ============================================================
 
-class UserSelfUpdate(BaseModel):
-    """
-    Données que l'étudiant et le professeur sont autorisés à modifier lui-même.
-
-    On ne permet PAS la modification de :
-      - matricule
-      - email institutionnel
-      - rôle
-      - statut
-    """
-    nom: Optional[str] = None
-    prenom: Optional[str] = None
-    date_naissance: Optional[date] = None
-
-
 class StudentUeStats(BaseModel):
     """
     Statistiques détaillées pour une UE donnée pour l'étudiant courant
@@ -394,12 +377,11 @@ class StudentUeStats(BaseModel):
     ue_intitule: Optional[str] = None
     bloc: Optional[str] = None
 
-    heures_inscrites: float
-    heures_suivies: float
-    heures_excusees_parallele: float
-    heures_abs_justifiees: float
-    heures_abs_non_justifiees: float
-
+    heures_inscrites: Decimal
+    heures_suivies: Decimal
+    heures_excusees_parallele: Decimal
+    heures_abs_justifiees: Decimal
+    heures_abs_non_justifiees: Decimal
 
 class SessionCheckinRequest(BaseModel):
     """
@@ -432,11 +414,11 @@ class GlobalUeStats(BaseModel):
     ue_intitule: Optional[str] = None
     bloc: Optional[str] = None
 
-    heures_inscrites: float
-    heures_suivies: float
-    heures_excusees_parallele: float
-    heures_abs_justifiees: float
-    heures_abs_non_justifiees: float
+    heures_inscrites: Decimal
+    heures_suivies: Decimal
+    heures_excusees_parallele: Decimal
+    heures_abs_justifiees: Decimal
+    heures_abs_non_justifiees: Decimal
 
 
 class GlobalProfessorStats(BaseModel):
@@ -447,11 +429,11 @@ class GlobalProfessorStats(BaseModel):
     prof_nom: Optional[str] = None
     prof_prenom: Optional[str] = None
 
-    heures_inscrites: float
-    heures_suivies: float
-    heures_excusees_parallele: float
-    heures_abs_justifiees: float
-    heures_abs_non_justifiees: float
+    heures_inscrites: Decimal
+    heures_suivies: Decimal
+    heures_excusees_parallele: Decimal
+    heures_abs_justifiees: Decimal
+    heures_abs_non_justifiees: Decimal
 
 
 class GlobalBlocStats(BaseModel):
@@ -460,11 +442,11 @@ class GlobalBlocStats(BaseModel):
     """
     bloc: str
 
-    heures_inscrites: float
-    heures_suivies: float
-    heures_excusees_parallele: float
-    heures_abs_justifiees: float
-    heures_abs_non_justifiees: float
+    heures_inscrites: Decimal
+    heures_suivies: Decimal
+    heures_excusees_parallele: Decimal
+    heures_abs_justifiees: Decimal
+    heures_abs_non_justifiees: Decimal
 
 
 class StudentUeStatsForSecretariat(BaseModel):
@@ -476,11 +458,11 @@ class StudentUeStatsForSecretariat(BaseModel):
     ue_intitule: Optional[str] = None
     bloc: Optional[str] = None
 
-    heures_inscrites: float
-    heures_suivies: float
-    heures_excusees_parallele: float
-    heures_abs_justifiees: float
-    heures_abs_non_justifiees: float
+    heures_inscrites: Decimal
+    heures_suivies: Decimal
+    heures_excusees_parallele: Decimal
+    heures_abs_justifiees: Decimal
+    heures_abs_non_justifiees: Decimal
 
 # ============================================================
 # Modèles Pydantic spécifiques au module professeur
@@ -516,7 +498,7 @@ class SessionPresenceStudent(BaseModel):
 
     presence_id: Optional[str] = None
     status: Optional[PresenceStatusEnum] = None
-    heures_comptees: Optional[float] = None
+    heures_comptees: Optional[Decimal] = None
 
 
 class ManualPresenceCreate(BaseModel):
@@ -525,7 +507,7 @@ class ManualPresenceCreate(BaseModel):
     """
     student_matricule: str
     status: PresenceStatusEnum = PresenceStatusEnum.PRESENT
-    heures_comptees: Optional[float] = None
+    heures_comptees: Optional[Decimal] = None
 
 
 class ProfessorUeStats(BaseModel):
@@ -537,8 +519,8 @@ class ProfessorUeStats(BaseModel):
     ue_code: str
     ue_nom: Optional[str] = None
 
-    heures_inscrites: float
-    heures_suivies: float
+    heures_inscrites: Decimal
+    heures_suivies: Decimal
 
 # ============================================================
 # Modèles Pydantic spécifiques au module admin

@@ -3,12 +3,19 @@
 Sécurité CEPREA : gestion des mots de passe, JWT, et SessionCode (anti-fraude).
 """
 
-from datetime import datetime, timedelta, timezone
-import os
+# ============================================================
+# Standard library
+# ============================================================
 import hmac
 import hashlib
+import os
+from datetime import datetime, timedelta, timezone
+from re import sub
 from typing import Optional
 
+# ============================================================
+# Third-party libraries
+# ============================================================
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
@@ -16,17 +23,24 @@ from passlib.hash import pbkdf2_sha256
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+# ============================================================
+# Database
+# ============================================================
 from app.database.database import get_db
+
+# ============================================================
+# Application models
+# ============================================================
 from app.schema.models import (
-    User,
-    UserStatusEnum,
-    RoleEnum,
-    SessionCode,
-    Session,
-    UE,
+    JustificationDocument,
     Presence,
     PresenceStatusEnum,
-    JustificationDocument,
+    RoleEnum,
+    Session,
+    SessionCode,
+    UE,
+    User,
+    UserStatusEnum,
     utcnow,
 )
 
@@ -70,19 +84,23 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
     Invariant :
       - les deux paramètres doivent être des chaînes non vides.
     """
-    assert isinstance(plain_password, str) and plain_password, "plain_password doit être une chaîne non vide"
-    assert isinstance(password_hash, str) and password_hash, "password_hash doit être une chaîne non vide"
+    if not isinstance(plain_password, str) or not plain_password:
+        return False
+    if not isinstance(password_hash, str) or not password_hash:
+        return False
     return pbkdf2_sha256.verify(plain_password, password_hash)
 
 def get_password_hash(password: str) -> str:
     """
-    Retourne le hash bcrypt du mot de passe.
+    Retourne le hash pbkdf2_sha256 du mot de passe.
 
     Invariant :
       - le mot de passe doit être une chaîne non vide.
     """
-    assert isinstance(password, str) and password, "password doit être une chaîne non vide"
+    if not isinstance(password, str) or not password:
+        raise ValueError("password doit être une chaîne non vide")
     return pbkdf2_sha256.hash(password)
+
 
 
 # =====================================================
@@ -102,8 +120,13 @@ def create_access_token(
       - data["sub"] : matricule (str)
       - data["role"] : RoleEnum.value
     """
-    assert "sub" in data, "Le payload JWT doit contenir 'sub'"
-    assert "role" in data, "Le payload JWT doit contenir 'role'"
+    sub = data.get("sub")
+    role = data.get("role")
+
+    if not isinstance(sub, str) or not sub:
+        raise ValueError("Le payload JWT doit contenir 'sub' (str non vide).")
+    if not isinstance(role, str) or not role:
+        raise ValueError("Le payload JWT doit contenir 'role' (str non vide).")
 
     to_encode = data.copy()
     now = datetime.now(timezone.utc)
@@ -135,8 +158,15 @@ def _decode_token(token: str) -> TokenData:
             )
 
         # Vérification simple du rôle
-        token_data = TokenData(matricule=sub, role=RoleEnum(role))
-        return token_data
+        try:
+            role_enum = RoleEnum(role)
+        except ValueError:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Token invalide (rôle inconnu).",
+            )
+        return TokenData(matricule=sub, role=role_enum)
+
 
     except JWTError:
         raise HTTPException(
@@ -165,9 +195,13 @@ async def get_current_user(
             detail="Utilisateur non trouvé.",
         )
 
-    # Sanity checks
-    assert user.matricule == token_data.matricule
-    assert user.role == token_data.role
+    # Sanity checks (doit renvoyer 401, pas 500)
+    if user.matricule != token_data.matricule or user.role != token_data.role:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token invalide (incohérence utilisateur).",
+        )
+
 
     return user
 
@@ -189,7 +223,8 @@ def sign_session_code(nonce: str, session_id: str, ue_code: str) -> str:
     Cette signature est stockée dans SessionCode.signature
     pour empêcher la falsification côté client.
     """
-    assert nonce and session_id and ue_code, "nonce, session_id et ue_code doivent être non vides"
+    if not nonce or not session_id or not ue_code:
+        raise HTTPException(status_code=400, detail="Paramètres SessionCode invalides.")
     message = f"{nonce}:{session_id}:{ue_code}".encode("utf-8")
     secret = SESSION_CODE_SECRET.encode("utf-8")
     return hmac.new(secret, message, hashlib.sha256).hexdigest()
@@ -203,7 +238,8 @@ def build_alphanumeric_code(nonce: str, signature: str) -> str:
     Exemple: "nonce.signature_tronquee"
     Ce code pourra être encodé en QR côté front ou saisi manuellement.
     """
-    assert nonce and signature, "nonce et signature doivent être non vides"
+    if not nonce or not signature:
+        raise HTTPException(status_code=400, detail="Code de session invalide.")
     short_sig = signature[:12]  # on tronque pour éviter un code trop long
     return f"{nonce}.{short_sig}"
 
@@ -223,7 +259,8 @@ def verify_alphanumeric_code(
 
     Retourne l'objet SessionCode ou lève HTTPException.
     """
-    assert isinstance(code, str) and code, "code doit être une chaîne non vide"
+    if not isinstance(code, str) or not code:
+        raise HTTPException(status_code=400, detail="Code de session invalide.")
 
     # 1. Découpage nonce / short_sig
     try:
@@ -234,7 +271,7 @@ def verify_alphanumeric_code(
     # 2. Recherche du SessionCode correspondant au nonce et non consommé
     session_code = (
         db.query(SessionCode)
-        .filter(SessionCode.nonce == nonce, SessionCode.consumed == False)
+        .filter(SessionCode.nonce == nonce, SessionCode.consumed.is_(False))
         .first()
     )
     if not session_code:

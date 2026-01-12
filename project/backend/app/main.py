@@ -1,11 +1,25 @@
+# ============================================================
+# Standard library
+# ============================================================
 import logging
 
+# ============================================================
+# Third-party libraries
+# ============================================================
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+# ============================================================
+# Application routing
+# ============================================================
 from app.route.route import router as api_router
-from app.database.database import init_db  # ← Pour initialiser la base en dev (synchrone)
+
+# ============================================================
+# Database
+# ============================================================
+from app.database.database import init_db
+
 
 # =========================
 # CONFIG LOGGING

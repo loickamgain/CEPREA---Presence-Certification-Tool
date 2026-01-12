@@ -3,60 +3,73 @@
 Routes liées au rôle ETUDIANT dans CEPREA.
 """
 
+# ============================================================
+# Standard library
+# ============================================================
 from datetime import datetime, date, time, timedelta
 from typing import List, Optional
 
+# ============================================================
+# Third-party libraries
+# ============================================================
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+# ============================================================
+# Application core
+# ============================================================
 from app.core.deps import require_student
+from app.core.identity import (
+    normalize_nom_for_db,
+    normalize_prenom_for_db,
+)
+
+# ============================================================
+# Database
+# ============================================================
 from app.database.database import get_db
+
+# ============================================================
+# Models
+# ============================================================
 from app.schema.models import (
-    RoleEnum,
-    User,
-    UE,
-    StudentUE,
-    Session as SessionModel,
     Presence,
     PresenceStatusEnum,
-    SessionCode,
-    JustificationDocument,
     Report,
+    RoleEnum,
+    Session as SessionModel,
+    SessionCode,
+    StudentUE,
+    UE,
+    User,
+    JustificationDocument,
     utcnow,
 )
+
+# ============================================================
+# Schemas (Pydantic)
+# ============================================================
 from app.schema.schema import (
-    UserOut,
-    UEOut,
-    StudentUEOut,
-    SessionOut,
-    PresenceOut,
     JustificationDocumentCreate,
     JustificationDocumentOut,
+    PresenceOut,
     ReportOut,
-    UserSelfUpdate,
-    StudentUeStats,
     SessionCheckinRequest,
+    SessionOut,
     StudentEnrollUERequest,
+    StudentUEOut,
+    StudentUeStats,
+    UEOut,
+    UserOut,
+    UserSelfUpdate,
 )
+
 
 router = APIRouter()
 
 # ============================================================
 # Fonctions utilitaires de normalisation (cohérentes avec auth.py)
 # ============================================================
-
-def _normalize_nom_for_db(nom: str) -> str:
-    """Nom stocké en BD : tout en MAJUSCULES."""
-    assert isinstance(nom, str) and nom.strip(), "nom doit être une chaîne non vide"
-    return nom.strip().upper()
-
-
-def _normalize_prenom_for_db(prenom: str) -> str:
-    """Prénom stocké en BD : première lettre en majuscule, reste en minuscules."""
-    assert isinstance(prenom, str) and prenom.strip(), "prenom doit être une chaîne non vide"
-    prenom = prenom.strip().lower()
-    return prenom[0].upper() + prenom[1:]
-
 
 # ============================================================
 # 1. Profil étudiant
@@ -71,7 +84,7 @@ async def get_profile(
     return current_student
 
 
-@router.patch("/me", tags=["student"])
+@router.patch("/me", response_model=UserOut, tags=["student"])
 async def update_profile(
     payload: UserSelfUpdate,
     current_student: User = Depends(require_student),
@@ -85,25 +98,19 @@ async def update_profile(
     updated = False
 
     if payload.nom is not None:
-        current_student.nom = _normalize_nom_for_db(payload.nom)
+        current_student.nom = normalize_nom_for_db(payload.nom)
         updated = True
 
     if payload.prenom is not None:
-        current_student.prenom = _normalize_prenom_for_db(payload.prenom)
-        updated = True
-
-    if payload.date_naissance is not None:
-        current_student.date_naissance = payload.date_naissance
+        current_student.prenom = normalize_prenom_for_db(payload.prenom)
         updated = True
 
     if not updated:
-        return {"detail": "Aucune donnée à mettre à jour."}
+        return current_student
 
-    db.add(current_student)
     db.commit()
     db.refresh(current_student)
-
-    return {"detail": "Profil mis à jour avec succès."}
+    return current_student
 
 
 # ============================================================
@@ -315,7 +322,7 @@ async def checkin_with_session_code(
     if not session:
         raise HTTPException(status_code=404, detail="Session associée introuvable.")
 
-    enrollment = db.get(StudentUE, (current_student.matricule, sc.ue_code))
+    enrollment = db.get(StudentUE, (current_student.matricule, session.ue_code))
     if not enrollment:
         raise HTTPException(
             status_code=403,

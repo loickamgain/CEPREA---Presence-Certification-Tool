@@ -21,48 +21,68 @@ NOTA :
   - validation fenêtre horaire
   - filtre "overlap" (chevauchement) quand heure_min & heure_max sont fournis
 """
-
 from __future__ import annotations
 
-from datetime import datetime, date, time
-from typing import List, Optional, Tuple, Dict
-
+# ============================================================
+# Standard library
+# ============================================================
 import csv
 import io
+from datetime import date, datetime, time
+from typing import Dict, List, Optional, Tuple
 
+# ============================================================
+# Third-party libraries
+# ============================================================
 from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
+# ============================================================
+# Application core
+# ============================================================
 from app.core.deps import require_secretariat
+
+# ============================================================
+# Database
+# ============================================================
 from app.database.database import get_db
+
+# ============================================================
+# Application models
+# ============================================================
 from app.schema.models import (
-    User,
-    UE,
-    StudentUE,
-    TeacherUE,
-    Session as SessionModel,
+    Location,
     Presence,
     PresenceStatusEnum,
     Report,
     RoleEnum,
+    Session as SessionModel,
+    StudentUE,
+    TeacherUE,
+    UE,
+    User,
 )
+
+# ============================================================
+# Schemas (Pydantic)
+# ============================================================
 from app.schema.schema import (
-    UECreate,
-    UEUpdate,
-    UEOut,
-    StudentUECreate,
-    StudentUEOut,
-    TeacherUECreate,
-    TeacherUEOut,
-    SessionCreate,
-    SessionOut,
+    GlobalBlocStats,
+    GlobalUeStats,
     PresenceOut,
     ReportOut,
-    GlobalUeStats,
-    GlobalProfessorStats,
-    GlobalBlocStats,
+    SessionCreate,
+    SessionOut,
+    StudentUECreate,
+    StudentUEOut,
     StudentUeStatsForSecretariat,
+    TeacherUECreate,
+    TeacherUEOut,
+    UECreate,
+    UEOut,
+    UEUpdate,
 )
+
 
 router = APIRouter()
 
@@ -202,11 +222,13 @@ async def create_ue(
     Invariants :
       - le code de l'UE doit être unique.
     """
+    assert current_sec.role == RoleEnum.SECRETARIAT
+
     existing = db.get(UE, payload.code)
     if existing:
         raise HTTPException(status_code=400, detail="UE existe déjà.")
 
-    ue = UE(**payload.dict())
+    ue = UE(**payload.model_dump())
     db.add(ue)
     db.commit()
     db.refresh(ue)
@@ -223,11 +245,13 @@ async def update_ue(
     """
     Met à jour une UE existante.
     """
+    assert current_sec.role == RoleEnum.SECRETARIAT
+
     ue = db.get(UE, code)
     if not ue:
         raise HTTPException(status_code=404, detail="UE introuvable.")
 
-    for field, value in payload.dict(exclude_unset=True).items():
+    for field, value in payload.model_dump(exclude_unset=True).items():
         setattr(ue, field, value)
 
     db.commit()
@@ -244,6 +268,8 @@ async def delete_ue(
     """
     Supprime une UE.
     """
+    assert current_sec.role == RoleEnum.SECRETARIAT
+
     ue = db.get(UE, code)
     if not ue:
         raise HTTPException(status_code=404, detail="UE introuvable.")
@@ -283,7 +309,7 @@ async def enroll_student_ue(
     if link:
         return link
 
-    link = StudentUE(**payload.dict())
+    link = StudentUE(**payload.model_dump())
     db.add(link)
     db.commit()
     db.refresh(link)
@@ -311,7 +337,7 @@ async def assign_teacher_ue(
     if link:
         return link
 
-    link = TeacherUE(**payload.dict())
+    link = TeacherUE(**payload.model_dump())
     db.add(link)
     db.commit()
     db.refresh(link)
@@ -340,19 +366,31 @@ async def create_session(
     if not ue:
         raise HTTPException(status_code=404, detail="UE introuvable.")
 
-    prof = db.get(User, payload.prof_matricule)
-    if not prof or prof.role != RoleEnum.PROFESSEUR:
-        raise HTTPException(status_code=404, detail="Professeur introuvable ou rôle incorrect.")
-
     # Validation horaire (métier)
     if payload.end_time <= payload.start_time:
         raise HTTPException(status_code=400, detail="end_time doit être strictement > start_time.")
 
-    session = SessionModel(**payload.dict())
+    data = payload.model_dump(exclude_unset=True)
+
+    location_nom = data.pop("location_nom", None)
+
+    # Règle simple : si distance, on force une valeur stable
+    if data.get("is_distance"):
+        data["location_nom"] = None
+    else:
+        if not location_nom:
+            raise HTTPException(status_code=400, detail="location_nom est requis si la session n’est pas à distance.")
+        # Optionnel mais recommandé: vérifier que la location existe
+        loc = db.get(Location, location_nom)
+        if not loc:
+            raise HTTPException(status_code=404, detail="Location introuvable.")
+
+    session = SessionModel(**data)
     db.add(session)
     db.commit()
     db.refresh(session)
     return session
+
 
 
 # ============================================================
@@ -496,57 +534,6 @@ async def generate_global_report_by_ue(
     return results
 
 
-@router.post("/reports/global/by-professor", response_model=List[GlobalProfessorStats], tags=["secretariat"])
-async def generate_global_report_by_professor(
-    start: datetime,
-    end: datetime,
-    heure_min: Optional[time] = None,
-    heure_max: Optional[time] = None,
-    current_sec: User = Depends(require_secretariat),
-    db: Session = Depends(get_db),
-):
-    """
-    Statistiques globales agrégées PAR PROFESSEUR sur la période [start, end[.
-    + fenêtre horaire optionnelle.
-    """
-    sessions = _sessions_in_scope(db, start, end, heure_min=heure_min, heure_max=heure_max)
-
-    prof_sessions_map: Dict[str, List[SessionModel]] = {}
-    for s in sessions:
-        prof_sessions_map.setdefault(s.prof_matricule, []).append(s)
-
-    results: List[GlobalProfessorStats] = []
-
-    for prof_mat, prof_sessions in prof_sessions_map.items():
-        heures_inscrites = float(sum(float(s.duree_heures or 0.0) for s in prof_sessions))
-        session_ids = [s.id for s in prof_sessions]
-
-        presences: List[Presence] = []
-        if session_ids:
-            presences = db.query(Presence).filter(Presence.session_id.in_(session_ids)).all()
-
-        agg = _aggregate_presence_hours(presences)
-
-        prof = db.get(User, prof_mat)
-        prof_nom = getattr(prof, "nom", None) if prof else None
-        prof_prenom = getattr(prof, "prenom", None) if prof else None
-
-        results.append(
-            GlobalProfessorStats(
-                prof_matricule=prof_mat,
-                prof_nom=prof_nom,
-                prof_prenom=prof_prenom,
-                heures_inscrites=heures_inscrites,
-                heures_suivies=agg["heures_suivies"],
-                heures_excusees_parallele=agg["heures_excusees_parallele"],
-                heures_abs_justifiees=agg["heures_abs_justifiees"],
-                heures_abs_non_justifiees=agg["heures_abs_non_justifiees"],
-            )
-        )
-
-    return results
-
-
 @router.post("/reports/global/by-bloc", response_model=List[GlobalBlocStats], tags=["secretariat"])
 async def generate_global_report_by_bloc(
     start: datetime,
@@ -624,10 +611,9 @@ async def export_global_report_csv(
       - le détail par BLOC
     + fenêtre horaire optionnelle.
     """
-    global_report = await generate_global_report(start, end, heure_min, heure_max, current_sec, db)
-    ue_stats = await generate_global_report_by_ue(start, end, heure_min, heure_max, current_sec, db)
-    prof_stats = await generate_global_report_by_professor(start, end, heure_min, heure_max, current_sec, db)
-    bloc_stats = await generate_global_report_by_bloc(start, end, heure_min, heure_max, current_sec, db)
+    global_report = await generate_global_report(start, end, heure_min=heure_min, heure_max=heure_max, current_sec=current_sec, db=db)
+    ue_stats = await generate_global_report_by_ue(start, end, heure_min=heure_min, heure_max=heure_max, current_sec=current_sec, db=db)
+    bloc_stats = await generate_global_report_by_bloc(start, end, heure_min=heure_min, heure_max=heure_max, current_sec=current_sec, db=db)
 
     output = io.StringIO()
     writer = csv.writer(output, delimiter=";")
@@ -679,33 +665,6 @@ async def export_global_report_csv(
             s.ue_code,
             s.ue_intitule or "",
             s.bloc or "",
-            s.heures_inscrites,
-            s.heures_suivies,
-            s.heures_excusees_parallele,
-            s.heures_abs_justifiees,
-            s.heures_abs_non_justifiees,
-        ])
-
-    writer.writerow([])
-    writer.writerow([])
-
-    # PAR PROF
-    writer.writerow(["=== STATISTIQUES PAR PROFESSEUR ==="])
-    writer.writerow([
-        "prof_matricule",
-        "prof_nom",
-        "prof_prenom",
-        "heures_inscrites",
-        "heures_suivies",
-        "heures_excusees_parallele",
-        "heures_abs_justifiees",
-        "heures_abs_non_justifiees",
-    ])
-    for s in prof_stats:
-        writer.writerow([
-            s.prof_matricule,
-            s.prof_nom or "",
-            s.prof_prenom or "",
             s.heures_inscrites,
             s.heures_suivies,
             s.heures_excusees_parallele,
@@ -913,8 +872,8 @@ async def export_student_report_csv(
     pour un étudiant donné sur la période [start, end[.
     + fenêtre horaire optionnelle.
     """
-    student_report = await generate_student_report(student_matricule, start, end, heure_min, heure_max, current_sec, db)
-    ue_stats = await generate_student_report_by_ue(student_matricule, start, end, heure_min, heure_max, current_sec, db)
+    student_report = await generate_student_report(student_matricule, start, end, heure_min=heure_min, heure_max=heure_max, current_sec=current_sec, db=db)
+    ue_stats = await generate_student_report_by_ue(student_matricule, start, end, heure_min=heure_min, heure_max=heure_max, current_sec=current_sec, db=db)
 
     output = io.StringIO()
     writer = csv.writer(output, delimiter=";")

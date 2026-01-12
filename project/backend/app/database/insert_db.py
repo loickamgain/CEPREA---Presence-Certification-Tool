@@ -11,44 +11,48 @@ Script d'initialisation de la base CEPREA :
     (venv) python insert_db.py
 """
 
-# =========================
-# Imports Python standards
-# =========================
-import logging       # pour logguer les opérations (info, warning, erreur)
-import os            # pour vérifier l'existence des fichiers ICS
-import re            # pour utiliser des expressions régulières sur les codes UE
-from datetime import datetime, date  # pour manipuler les dates et heures
-from typing import List, Optional  # annotations de type (lisibilité)
-from pathlib import Path  # pour gérer les chemins de fichiers
+# ============================================================
+# Standard library
+# ============================================================
+import logging
+import os
+import re
+from datetime import date, datetime
+from decimal import Decimal, ROUND_HALF_UP
+from pathlib import Path
+from typing import List, Optional
+from zoneinfo import ZoneInfo
 
-from zoneinfo import ZoneInfo   # pour gérer le fuseau horaire (Europe/Brussels)
+# ============================================================
+# Third-party libraries
+# ============================================================
+from icalendar import Calendar
+from passlib.hash import pbkdf2_sha256
 
-# =========================
-# Librairies externes
-# =========================
-from icalendar import Calendar  # pour parser les fichiers .ics (pip install icalendar)
-from passlib.hash import pbkdf2_sha256 # pour hasher le mot de passe admin
+# ============================================================
+# SQLAlchemy
+# ============================================================
+from sqlalchemy import or_
+from sqlalchemy.orm import Session
 
-# =========================
-# SQLAlchemy (ORM)
-# =========================
-from sqlalchemy.orm import Session  # objet Session pour manipuler la BDD
-from sqlalchemy import or_          # pour faire des filtres OR dans les requêtes
-from decimal import Decimal, ROUND_HALF_UP  # pour les calculs précis de durées
-
-# =========================
-# Modèles applicatifs
-# =========================
+# ============================================================
+# Application models
+# ============================================================
 from app.schema.models import (
-    UE,                 # table des Unités d'enseignement (matières)
-    Location,           # table des salles
-    Session as SessionModel,  # table des sessions de cours (renommée pour éviter conflit avec sqlalchemy.orm.Session)
-    User,               # table des utilisateurs (dont professeurs)
-    RoleEnum,           # énumération des rôles (ETUDIANT, PROFESSEUR, etc.)
-    SessionTypeEnum,    # énumération du type de session (CM / TP)
-    UserStatusEnum,     # énumération du statut utilisateur (PENDING, ACTIVE, ...)
+    RoleEnum,
+    Session as SessionModel,
+    SessionTypeEnum,
+    UE,
+    User,
+    UserStatusEnum,
+    Location,
 )
-from app.database.database import engine  # moteur SQLAlchemy connecté à MySQL
+
+# ============================================================
+# Database
+# ============================================================
+from app.database.database import engine
+
 
 # =====================================================================
 # Configuration du logging
@@ -88,7 +92,6 @@ ROOM_TYPE_KEYWORDS = [
 # 0. Insertion de l'administrateur
 # =====================================================================
 
-MAX_BCRYPT_BYTES = 72  # limite technique de bcrypt (72 octets maximum)
 
 def insert_admin(session: Session) -> None:
     """
@@ -111,12 +114,6 @@ def insert_admin(session: Session) -> None:
     admin_prenom = "Loic Franck"
     admin_email = "lkamgain@admin.ceprea.be"
     admin_password_clair = "admin1234*"  # mot de passe en clair (sera hashé)
-
-    # Vérification de la limite bcrypt : 72 OCTETS maximum en UTF-8
-    password_bytes = admin_password_clair.encode("utf-8")
-    assert (
-        len(password_bytes) <= MAX_BCRYPT_BYTES
-    ), f"Mot de passe admin trop long pour bcrypt ({len(password_bytes)} bytes > 72)."
 
     # Hashage du mot de passe
     admin_password_hash = pbkdf2_sha256.hash(admin_password_clair)
@@ -665,37 +662,6 @@ def infer_bloc_label(groupe: Optional[str], ue_code: str) -> Optional[str]:
 # 3. Locations, profs, sessions : helpers ICS
 # =====================================================================
 
-ROOM_INVERT_RE = re.compile(
-    r"^(?P<code>[A-Z]\d{2})\s+(?P<type>(Séminaire|Auditoire|Salle polyvalente|Pool informatique))$",
-    re.IGNORECASE,
-)
-
-def normalize_room_name(name: str) -> str:
-    """
-    Normalise les noms de salles ADE en privilégiant : "<Type> <Code>"
-    Exemples:
-      - "I33 Séminaire" -> "Séminaire I33"
-      - "I02 Auditoire" -> "Auditoire I02"
-      - "I23 Salle polyvalente" -> "Salle polyvalente I23"
-      - "Pool informatique I21 (...)" reste inchangé (déjà ok)
-    """
-    if not name:
-        return name
-
-    name = name.strip()
-
-    # Cas simple: "I33 Séminaire"
-    m = ROOM_INVERT_RE.match(name)
-    if m:
-        code = m.group("code").upper()
-        t = m.group("type")
-        # conserver la casse d'origine "Séminaire", "Auditoire"...
-        # (si la source est en lowercase à cause d'IGNORECASE, on remet une casse propre)
-        t_norm = t[0].upper() + t[1:] if t else t
-        return f"{t_norm} {code}"
-
-    return name
-
 def is_distance_location(location_raw: Optional[str]) -> bool:
     """
     Retourne True si la LOCATION ICS correspond à un cours à distance.
@@ -717,9 +683,6 @@ def is_distance_location(location_raw: Optional[str]) -> bool:
     ]
 
     return any(k in text for k in keywords)
-
-def session_location_nom(location_raw: Optional[str], location: Optional[Location]) -> Optional[str]:
-    return None if is_distance_location(location_raw) else (location.nom if location else None)
 
 def get_or_create_location(db: Session, location_raw: Optional[str]) -> Optional[Location]:
     """
@@ -826,17 +789,22 @@ def get_or_create_location(db: Session, location_raw: Optional[str]) -> Optional
 
 
 def infer_session_type(summary: str, location_raw: Optional[str]) -> SessionTypeEnum:
-    """
-    Détermine le type de session à partir du SUMMARY et de la salle.
-    """
-    text = ((summary or "") + " " + (location_raw or "")).lower()
-    if "tp" in text or "pool informatique" in text:
+    text = f"{summary or ''} {location_raw or ''}".lower()
+
+    # Indices forts TP
+    if "pool informatique" in text:
         return SessionTypeEnum.TP
+
+    # TP comme mot entier, avec variantes fréquentes
+    if re.search(r"\b(t\.?p\.?|travaux\s+pratiques)\b", text):
+        return SessionTypeEnum.TP
+
     return SessionTypeEnum.CM
 
 
+
 # =====================================================================
-# 4. Import d'un fichier ICS (sessions, locations, teacher_ues, bloc UE)
+# 4. Import d'un fichier ICS (sessions, locations, bloc UE)
 # =====================================================================
 
 def import_ics_file(db: Session, ics_path: str) -> None:
@@ -1019,26 +987,27 @@ def import_ics_file(db: Session, ics_path: str) -> None:
         start_time_only = start_naive.time()            # ex: 18:00:00
         end_time_only = end_naive.time()                # ex: 20:00:00
 
+        location_key = loc_nom_session or "DISTANCE"
+
         # Détection de doublon (mêmes champs clés)
-        filters = [
-            SessionModel.ue_code == ue.code,
-            SessionModel.jour == jour_date,
-            SessionModel.is_distance == is_dist,
-            SessionModel.start_time == start_time_only,
-            SessionModel.end_time == end_time_only,
-        ]
 
-        if loc_nom_session is None:
-            filters.append(SessionModel.location_nom.is_(None))  # IS NULL
-        else:
-            filters.append(SessionModel.location_nom == loc_nom_session)
-
-        existing = db.query(SessionModel).filter(*filters).first()
+        existing = (
+            db.query(SessionModel)
+            .filter(
+                SessionModel.ue_code == ue.code,
+                SessionModel.jour == jour_date,
+                SessionModel.location_key == location_key,
+                SessionModel.start_time == start_time_only,
+                SessionModel.end_time == end_time_only,
+            )
+            .first()
+        )
+        
 
         if existing:
             logger.info(
                 f"[Skip existant] Session déjà présente pour "
-                f"{location.nom if location else 'NULL'} "
+                f"location_key={location_key} "
                 f"{jour_date} {start_time_only}–{end_time_only}"
             )
             continue
@@ -1046,11 +1015,10 @@ def import_ics_file(db: Session, ics_path: str) -> None:
         # Création + insertion de la session
         session_obj = SessionModel(
             ue_code=ue.code,
-            prof_matricule=None,
             is_distance=is_dist,  
             location_nom=loc_nom_session,
             session_type=session_type,
-            jour=start_naive.date(),
+            jour=jour_date,
             start_time=start_time_only,     # time(18, 0, 0)
             end_time=end_time_only,         # time(20, 0, 0)
             duree_heures=duree_heures,
@@ -1131,8 +1099,8 @@ def insert_ues(session: Session) -> None:
             credits=ue_data.get("credits"),
             bloc=bloc_label,
             quadri=ue_data.get("quadri"),
-            nb_heures_cm=ue_data.get("nb_heures_cm"),
-            nb_heures_tp=ue_data.get("nb_heures_tp"),
+            nb_heures_cm=(Decimal(str(ue_data["nb_heures_cm"])).quantize(Decimal("0.01")) if ue_data.get("nb_heures_cm") is not None else None),
+            nb_heures_tp=(Decimal(str(ue_data["nb_heures_tp"])).quantize(Decimal("0.01"))if ue_data.get("nb_heures_tp") is not None else None),
         )
 
         session.add(ue)

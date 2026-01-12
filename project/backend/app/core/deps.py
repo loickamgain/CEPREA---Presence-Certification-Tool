@@ -2,11 +2,24 @@
 """
 Dépendances réutilisables pour la gestion des rôles et du statut utilisateur.
 """
-
+# ============================================================
+# Third-party libraries
+# ============================================================
 from fastapi import Depends, HTTPException, status
 
+# ============================================================
+# Application core
+# ============================================================
 from app.core.security import get_current_user
-from app.schema.models import User, RoleEnum, UserStatusEnum
+
+# ============================================================
+# Application models
+# ============================================================
+from app.schema.models import (
+    RoleEnum,
+    User,
+    UserStatusEnum,
+)
 
 
 async def get_current_active_user(
@@ -36,7 +49,9 @@ def require_role(*roles: RoleEnum):
     Invariant :
       - au moins un rôle doit être fourni.
     """
-    assert roles, "Au moins un rôle doit être fourni à require_role"
+    if not roles:
+        raise ValueError("Au moins un rôle doit être fourni à require_role")
+
 
     async def _role_dep(
         current_user: User = Depends(get_current_active_user),

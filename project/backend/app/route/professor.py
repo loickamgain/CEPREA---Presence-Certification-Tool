@@ -16,48 +16,72 @@ Fonctionnalités offertes au professeur :
   - Consulter des statistiques simples par UE (heures & présences).
 """
 
-from datetime import datetime, date, timedelta
-from typing import List, Optional
-
-import os
-import secrets
+# ============================================================
+# Standard library
+# ============================================================
 import hmac
 import hashlib
+import os
+import secrets
+from datetime import date, datetime, timedelta, time
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Dict, List, Optional
 
+# ============================================================
+# Third-party libraries
+# ============================================================
 from fastapi import APIRouter, Depends, HTTPException, status
-from pydantic import BaseModel
+from sqlalchemy import and_, or_, update
 from sqlalchemy.orm import Session
 
+# ============================================================
+# Application core
+# ============================================================
 from app.core.deps import require_professor
+from app.core.identity import (
+    normalize_nom_for_db,
+    normalize_prenom_for_db,
+)
+
+# ============================================================
+# Database
+# ============================================================
 from app.database.database import get_db
+
+# ============================================================
+# Application models
+# ============================================================
 from app.schema.models import (
-    RoleEnum,
-    User,
-    UE,
-    StudentUE,
-    TeacherUE,
-    Session as SessionModel,
+    JustificationDocument,
     Presence,
     PresenceStatusEnum,
+    RoleEnum,
+    Session as SessionModel,
     SessionCode,
-    JustificationDocument,
+    StudentUE,
+    TeacherUE,
+    UE,
+    User,
     utcnow,
 )
-from app.schema.schema import (
-    UserOut,
-    UEOut,
-    SessionOut,
-    PresenceOut,
-    JustificationDocumentOut,
-    SessionCodeOut,
-    UserSelfUpdate,
-    ProfessorEnrollUERequest,
-    SessionCodeWithDisplay,
-    SessionPresenceStudent,
-    ManualPresenceCreate,
-    PresenceUpdate,
-    ProfessorUeStats,
 
+# ============================================================
+# Schemas (Pydantic)
+# ============================================================
+from app.schema.schema import (
+    JustificationDocumentOut,
+    ManualPresenceCreate,
+    PresenceOut,
+    PresenceUpdate,
+    ProfessorEnrollUERequest,
+    ProfessorUeStats,
+    SessionCodeWithDisplay,
+    SessionOut,
+    SessionPresenceStudent,
+    UEOut,
+    UserMini,
+    UserOut,
+    UserSelfUpdate,
 )
 
 router = APIRouter()
@@ -70,23 +94,6 @@ SESSION_CODE_SECRET = os.getenv("SESSION_CODE_SECRET", "ceprea-session-code-dev-
 # Fonctions utilitaires de normalisation (cohérentes avec auth/student)
 # ============================================================
 
-def _normalize_nom_for_db(nom: str) -> str:
-    """
-    Nom stocké en BD : tout en MAJUSCULES.
-    """
-    assert isinstance(nom, str) and nom.strip(), "nom doit être une chaîne non vide"
-    return nom.strip().upper()
-
-
-def _normalize_prenom_for_db(prenom: str) -> str:
-    """
-    Prénom stocké en BD : première lettre en majuscule, reste en minuscules.
-    """
-    assert isinstance(prenom, str) and prenom.strip(), "prenom doit être une chaîne non vide"
-    prenom = prenom.strip().lower()
-    return prenom[0].upper() + prenom[1:]
-
-
 def _sign_session_code(session_id: str, nonce: str) -> str:
     """
     Crée une signature HMAC pour un SessionCode.
@@ -97,6 +104,12 @@ def _sign_session_code(session_id: str, nonce: str) -> str:
     msg = f"{session_id}:{nonce}".encode("utf-8")
     key = SESSION_CODE_SECRET.encode("utf-8")
     return hmac.new(key, msg, hashlib.sha256).hexdigest()
+
+# helper
+def _ensure_prof_can_access_ue(*, db: Session, prof_matricule: str, ue_code: str) -> None:
+    link = db.get(TeacherUE, (prof_matricule, ue_code))
+    if not link:
+        raise HTTPException(status_code=403, detail="Accès interdit : vous n'enseignez pas cette UE.")
 
 
 # ============================================================
@@ -114,7 +127,7 @@ async def get_profile(
     return current_prof
 
 
-@router.patch("/me", tags=["professor"])
+@router.patch("/me", response_model=UserOut, tags=["professor"])
 async def update_profile(
     payload: UserSelfUpdate,
     current_prof: User = Depends(require_professor),
@@ -124,7 +137,6 @@ async def update_profile(
     Permet au professeur de mettre à jour certaines informations personnelles :
       - nom
       - prénom
-      - date de naissance
 
     Les contraintes de formatage (nom en MAJ, prénom capitalisé) sont respectées.
     """
@@ -133,25 +145,27 @@ async def update_profile(
     updated = False
 
     if payload.nom is not None:
-        current_prof.nom = _normalize_nom_for_db(payload.nom)
+        current_prof.nom = normalize_nom_for_db(payload.nom)
         updated = True
 
     if payload.prenom is not None:
-        current_prof.prenom = _normalize_prenom_for_db(payload.prenom)
+        current_prof.prenom = normalize_prenom_for_db(payload.prenom)
         updated = True
 
-    if payload.date_naissance is not None:
-        current_prof.date_naissance = payload.date_naissance
-        updated = True
+    if payload.date_naissance is not None and payload.date_naissance != current_prof.date_naissance:
+        raise HTTPException(
+            status_code=400,
+            detail="La date de naissance est immuable (cohérence avec le matricule).",
+        )
+
 
     if not updated:
-        return {"detail": "Aucune donnée à mettre à jour."}
+        return current_prof
 
     db.add(current_prof)
     db.commit()
     db.refresh(current_prof)
-
-    return {"detail": "Profil mis à jour avec succès."}
+    return current_prof
 
 
 # ============================================================
@@ -212,26 +226,23 @@ async def enroll_in_ue_as_professor(
 
     db.add(link)
     db.commit()
+    db.refresh(link)
     return {"detail": "Association à l’UE enregistrée."}
 
 
 # ============================================================
 # 3. Sessions du professeur
 # ============================================================
-
 @router.get("/sessions", response_model=List[SessionOut], tags=["professor"])
 async def list_my_sessions(
     start: Optional[datetime] = None,
     end: Optional[datetime] = None,
     ue_code: Optional[str] = None,
+    heure_min: Optional[time] = None,
+    heure_max: Optional[time] = None,
     current_prof: User = Depends(require_professor),
     db: Session = Depends(get_db),
 ):
-    """
-    Liste les sessions dispensées par le professeur, avec filtres possibles :
-      - par période [start, end[
-      - par UE (ue_code)
-    """
     assert current_prof.role == RoleEnum.PROFESSEUR
 
     now = utcnow()
@@ -239,41 +250,104 @@ async def list_my_sessions(
         start = now
     if end is None:
         end = now + timedelta(days=7)
+    if start >= end:
+        raise HTTPException(status_code=400, detail="Période invalide : start doit être strictement < end.")
+    
+    # Validation fenêtre horaire
+    if heure_min is not None and heure_max is not None and heure_min >= heure_max:
+        raise HTTPException(
+            status_code=400,
+            detail="Fenêtre horaire invalide : heure_min doit être strictement < heure_max.",
+        )
 
-    assert start < end, "La période fournie est invalide : start doit être < end."
+    start_date, start_t = start.date(), start.time()
+    end_date, end_t = end.date(), end.time()
 
-    q = (
-        db.query(SessionModel)
-        .filter(SessionModel.prof_matricule == current_prof.matricule)
-        .filter(SessionModel.start_time >= start, SessionModel.start_time < end)
+    # 1) UEs du prof via table d'association
+    my_links = (
+        db.query(TeacherUE.ue_code)
+        .filter(TeacherUE.user_matricule == current_prof.matricule)
+        .all()
     )
+    my_ue_codes = [row[0] for row in my_links]
+
+    if not my_ue_codes:
+        return []
 
     if ue_code:
-        q = q.filter(SessionModel.ue_code == ue_code)
+        if ue_code not in my_ue_codes:
+            raise HTTPException(status_code=403, detail="Accès interdit : vous n'enseignez pas cette UE.")
+        allowed_ue_codes = [ue_code]
+    else:
+        allowed_ue_codes = my_ue_codes
 
-    sessions = q.order_by(SessionModel.start_time.asc()).all()
-    return sessions
+    # 2) Base query (UEs autorisées)
+    q = db.query(SessionModel).filter(SessionModel.ue_code.in_(allowed_ue_codes))
 
+    # 2.a) Filtre période exact (datetime) sur (jour + start_time)
+    # Inclus si:
+    #  - jour > start_date
+    #  - OU jour == start_date ET start_time >= start_t
+    q = q.filter(
+        or_(
+            SessionModel.jour > start_date,
+            and_(SessionModel.jour == start_date, SessionModel.start_time >= start_t),
+        )
+    )
 
-@router.get("/sessions/{session_id}", response_model=SessionOut, tags=["professor"])
-async def get_session_detail(
-    session_id: str,
-    current_prof: User = Depends(require_professor),
-    db: Session = Depends(get_db),
-):
-    """
-    Détail d’une session donnée, vérifiant que le professeur en est bien l’enseignant.
-    """
-    assert current_prof.role == RoleEnum.PROFESSEUR
+    # Exclure si:
+    #  - jour > end_date
+    #  - OU jour == end_date ET start_time >= end_t
+    # (on garde donc < end)
+    q = q.filter(
+        or_(
+            SessionModel.jour < end_date,
+            and_(SessionModel.jour == end_date, SessionModel.start_time < end_t),
+        )
+    )
 
-    session = db.get(SessionModel, session_id)
-    if not session:
-        raise HTTPException(status_code=404, detail="Session introuvable.")
+    # 2.b) Fenêtre horaire (overlap)
+    if heure_min is not None and heure_max is not None:
+        q = q.filter(SessionModel.end_time > heure_min, SessionModel.start_time < heure_max)
+    elif heure_min is not None:
+        q = q.filter(SessionModel.end_time > heure_min)
+    elif heure_max is not None:
+        q = q.filter(SessionModel.start_time < heure_max)
 
-    if session.prof_matricule != current_prof.matricule:
-        raise HTTPException(status_code=403, detail="Accès interdit à cette session.")
+    sessions = q.order_by(SessionModel.jour.asc(), SessionModel.start_time.asc()).all()
+    if not sessions:
+        return []
 
-    return session
+    # 3) Enrichissement profs par UE
+    ue_codes_in_sessions = sorted({s.ue_code for s in sessions})
+
+    rows = (
+        db.query(TeacherUE.ue_code, User)
+        .join(User, User.matricule == TeacherUE.user_matricule)
+        .filter(TeacherUE.ue_code.in_(ue_codes_in_sessions))
+        .all()
+    )
+
+    profs_by_ue: Dict[str, List[UserMini]] = {}
+    for ue_c, prof_user in rows:
+        profs_by_ue.setdefault(ue_c, []).append(
+            UserMini(
+                matricule=prof_user.matricule,
+                nom=prof_user.nom,
+                prenom=prof_user.prenom,
+                email=prof_user.email,
+                role=prof_user.role,
+            )
+        )
+
+    # 4) ORM -> Pydantic + injecter profs
+    result: List[SessionOut] = []
+    for s in sessions:
+        out = SessionOut.model_validate(s, from_attributes=True)
+        out = out.model_copy(update={"profs": profs_by_ue.get(s.ue_code, [])})
+        result.append(out)
+
+    return result
 
 
 # ============================================================
@@ -313,8 +387,7 @@ async def generate_session_code(
     if not session:
         raise HTTPException(status_code=404, detail="Session introuvable.")
 
-    if session.prof_matricule != current_prof.matricule:
-        raise HTTPException(status_code=403, detail="Vous n'êtes pas l'enseignant de cette session.")
+    _ensure_prof_can_access_ue(db=db, prof_matricule=current_prof.matricule, ue_code=session.ue_code)
 
     now = utcnow()
     expires_at = now + timedelta(minutes=validity_minutes)
@@ -382,8 +455,7 @@ async def list_session_presences(
     if not session:
         raise HTTPException(status_code=404, detail="Session introuvable.")
 
-    if session.prof_matricule != current_prof.matricule:
-        raise HTTPException(status_code=403, detail="Accès interdit à cette session.")
+    _ensure_prof_can_access_ue(db=db, prof_matricule=current_prof.matricule, ue_code=session.ue_code)
 
     # Étudiants inscrits à l’UE
     enrollments = (
@@ -439,7 +511,6 @@ async def list_session_presences(
 # ============================================================
 # 6. Marquage manuel de présence & mise à jour de présence
 # ============================================================
-
 @router.post(
     "/sessions/{session_id}/presences/manual",
     response_model=PresenceOut,
@@ -458,8 +529,9 @@ async def mark_manual_presence(
       - étudiant sans smartphone,
       - problème technique avec le QR-code.
 
+
     Invariants :
-      - la session doit appartenir au professeur
+      - la session doit être dans une UE que le prof enseigne (TeacherUE)
       - l’étudiant doit exister et être ETUDIANT
       - l’étudiant doit être inscrit à l’UE de la session
     """
@@ -468,8 +540,8 @@ async def mark_manual_presence(
     session = db.get(SessionModel, session_id)
     if not session:
         raise HTTPException(status_code=404, detail="Session introuvable.")
-    if session.prof_matricule != current_prof.matricule:
-        raise HTTPException(status_code=403, detail="Accès interdit à cette session.")
+
+    _ensure_prof_can_access_ue(db=db, prof_matricule=current_prof.matricule, ue_code=session.ue_code)
 
     student = db.get(User, payload.student_matricule)
     if not student or student.role != RoleEnum.ETUDIANT:
@@ -477,10 +549,7 @@ async def mark_manual_presence(
 
     enrollment = db.get(StudentUE, (payload.student_matricule, session.ue_code))
     if not enrollment:
-        raise HTTPException(
-            status_code=403,
-            detail="Cet étudiant n’est pas inscrit à cette UE.",
-        )
+        raise HTTPException(status_code=403, detail="Cet étudiant n’est pas inscrit à cette UE.")
 
     presence = (
         db.query(Presence)
@@ -491,22 +560,24 @@ async def mark_manual_presence(
         .first()
     )
 
-    heures = payload.heures_comptees
-    if heures is None:
-        heures = float(session.duree_heures or 0.0)
+    heures_in = payload.heures_comptees
+    if heures_in is None:
+        heures_dec = session.duree_heures or Decimal("0.00")
+    else:
+        heures_dec = Decimal(str(heures_in)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
     now = utcnow()
 
     if presence:
         presence.status = payload.status
-        presence.heures_comptees = heures
+        presence.heures_comptees = heures_dec
         presence.horodatage = now
     else:
         presence = Presence(
             student_matricule=payload.student_matricule,
             session_id=session.id,
             status=payload.status,
-            heures_comptees=heures,
+            heures_comptees=heures_dec,
             horodatage=now,
         )
         db.add(presence)
@@ -514,10 +585,13 @@ async def mark_manual_presence(
     db.commit()
     db.refresh(presence)
 
+    # Sanity checks post-commit
     assert presence.session_id == session.id
+    assert presence.student_matricule == payload.student_matricule
+    assert presence.session.ue_code == session.ue_code  # optionnel mais utile
+    assert presence.status == payload.status            # optionnel
 
     return presence
-
 
 @router.patch(
     "/presences/{presence_id}",
@@ -544,13 +618,13 @@ async def update_presence(
         raise HTTPException(status_code=404, detail="Présence introuvable.")
 
     session = presence.session
-    if session.prof_matricule != current_prof.matricule:
-        raise HTTPException(status_code=403, detail="Vous n’êtes pas l’enseignant de cette session.")
+    _ensure_prof_can_access_ue(db=db, prof_matricule=current_prof.matricule, ue_code=session.ue_code)
 
     if payload.status is not None:
         presence.status = payload.status
     if payload.heures_comptees is not None:
-        presence.heures_comptees = payload.heures_comptees
+        presence.heures_comptees = Decimal(str(payload.heures_comptees)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
 
     db.commit()
     db.refresh(presence)
@@ -582,20 +656,31 @@ async def list_justifications_for_professor(
     """
     assert current_prof.role == RoleEnum.PROFESSEUR
 
+    my_ue_codes = [
+        row[0]
+        for row in db.query(TeacherUE.ue_code)
+        .filter(TeacherUE.user_matricule == current_prof.matricule)
+        .all()
+    ]
+    if not my_ue_codes:
+        return []
+
     q = (
         db.query(JustificationDocument)
         .join(Presence, JustificationDocument.presence_id == Presence.id)
         .join(SessionModel, Presence.session_id == SessionModel.id)
-        .filter(SessionModel.prof_matricule == current_prof.matricule)
+        .filter(SessionModel.ue_code.in_(my_ue_codes))
     )
 
     if session_id:
         q = q.filter(SessionModel.id == session_id)
     if ue_code:
+        # sécurité: l'UE demandée doit être dans celles du prof
+        if ue_code not in my_ue_codes:
+            raise HTTPException(status_code=403, detail="Accès interdit : vous n'enseignez pas cette UE.")
         q = q.filter(SessionModel.ue_code == ue_code)
 
-    justifs = q.all()
-    return justifs
+    return q.all()
 
 
 @router.post(
@@ -623,9 +708,8 @@ async def approve_justification(
 
     presence = justif.presence
     session = presence.session
+    _ensure_prof_can_access_ue(db=db, prof_matricule=current_prof.matricule, ue_code=session.ue_code)
 
-    if session.prof_matricule != current_prof.matricule:
-        raise HTTPException(status_code=403, detail="Vous n’êtes pas l’enseignant de cette session.")
 
     # Règle métier simple : toute absence avec justificatif approuvé passe en ABSENCE_JUSTIFIEE
     presence.status = PresenceStatusEnum.ABSENCE_JUSTIFIEE
@@ -660,9 +744,8 @@ async def reject_justification(
 
     presence = justif.presence
     session = presence.session
+    _ensure_prof_can_access_ue(db=db, prof_matricule=current_prof.matricule, ue_code=session.ue_code)
 
-    if session.prof_matricule != current_prof.matricule:
-        raise HTTPException(status_code=403, detail="Vous n’êtes pas l’enseignant de cette session.")
 
     presence.status = PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE
 
@@ -675,7 +758,6 @@ async def reject_justification(
 # ============================================================
 # 8. Statistiques simples par UE pour le professeur
 # ============================================================
-
 @router.get(
     "/stats/by-ue",
     response_model=List[ProfessorUeStats],
@@ -689,8 +771,8 @@ async def get_professor_stats_by_ue(
 ):
     """
     Statistiques simples par UE pour le professeur sur une période :
-      - heures_inscrites : somme des durées des sessions qu'il dispense pour cette UE
-      - heures_suivies : somme des heures_comptees des présences PRESENT
+      - heures_inscrites : somme des durées des sessions des UEs qu'il enseigne
+      - heures_suivies   : somme des heures_comptees des présences PRESENT
         sur ces sessions.
     """
     assert current_prof.role == RoleEnum.PROFESSEUR
@@ -703,16 +785,43 @@ async def get_professor_stats_by_ue(
 
     assert start < end, "La période fournie est invalide : start doit être < end."
 
+    start_date, start_t = start.date(), start.time()
+    end_date, end_t = end.date(), end.time()
+
+    # 1) UEs du prof via table d'association
+    my_links = (
+        db.query(TeacherUE.ue_code)
+        .filter(TeacherUE.user_matricule == current_prof.matricule)
+        .all()
+    )
+    my_ue_codes = [row[0] for row in my_links]
+
+    if not my_ue_codes:
+        return []
+
+    # 2) Sessions des UEs autorisées + filtres période
     sessions = (
         db.query(SessionModel)
+        .filter(SessionModel.ue_code.in_(my_ue_codes))
         .filter(
-            SessionModel.prof_matricule == current_prof.matricule,
-            SessionModel.start_time >= start,
-            SessionModel.start_time < end,
+            or_(
+                SessionModel.jour > start_date,
+                and_(SessionModel.jour == start_date, SessionModel.start_time >= start_t),
+            )
+        )
+        .filter(
+            or_(
+                SessionModel.jour < end_date,
+                and_(SessionModel.jour == end_date, SessionModel.start_time < end_t),
+            )
         )
         .all()
     )
 
+    if not sessions:
+        return []
+
+    # 3) Grouper sessions par UE
     ue_sessions_map = {}
     for s in sessions:
         ue_sessions_map.setdefault(s.ue_code, []).append(s)
@@ -720,9 +829,10 @@ async def get_professor_stats_by_ue(
     results: List[ProfessorUeStats] = []
 
     for ue_code, ue_sessions in ue_sessions_map.items():
-        heures_inscrites = float(sum(float(s.duree_heures or 0.0) for s in ue_sessions))
-        session_ids = [s.id for s in ue_sessions]
+        # heures inscrites = somme duree sessions (Decimal/Numeric)
+        heures_inscrites_dec = sum((s.duree_heures or Decimal("0.00")) for s in ue_sessions)
 
+        session_ids = [s.id for s in ue_sessions]
         presences: List[Presence] = []
         if session_ids:
             presences = (
@@ -734,9 +844,7 @@ async def get_professor_stats_by_ue(
                 .all()
             )
 
-        heures_suivies = float(
-            sum(float(p.heures_comptees or 0.0) for p in presences)
-        )
+        heures_suivies_dec = sum((p.heures_comptees or Decimal("0.00")) for p in presences)
 
         ue_obj = db.get(UE, ue_code)
         ue_nom = getattr(ue_obj, "nom", None) if ue_obj else None
@@ -745,8 +853,8 @@ async def get_professor_stats_by_ue(
             ProfessorUeStats(
                 ue_code=ue_code,
                 ue_nom=ue_nom,
-                heures_inscrites=heures_inscrites,
-                heures_suivies=heures_suivies,
+                heures_inscrites=heures_inscrites_dec,
+                heures_suivies=heures_suivies_dec,
             )
         )
 

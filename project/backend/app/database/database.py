@@ -1,16 +1,24 @@
-from typing import Generator, AsyncGenerator
+# ============================================================
+# Standard library
+# ============================================================
 import os
+from typing import AsyncGenerator, Generator
 
+# ============================================================
+# Third-party libraries
+# ============================================================
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-
 from sqlalchemy.ext.asyncio import (
-    create_async_engine,
     AsyncSession,
     async_sessionmaker,
+    create_async_engine,
 )
+from sqlalchemy.orm import sessionmaker
 
-from app.schema.models import Base  # modèles avec Base = declarative_base()
+# ============================================================
+# Application models
+# ============================================================
+from app.schema.models import Base
 
 
 # =====================================================

@@ -3,13 +3,20 @@
 Router global qui agrège toutes les routes métier de l'API CEPREA.
 """
 
+# ============================================================
+# Third-party libraries
+# ============================================================
 from fastapi import APIRouter
 
+# ============================================================
+# Application routing
+# ============================================================
+from .admin import router as admin_router
 from .auth import router as auth_router
-from .student import router as student_router
 from .professor import router as professor_router
 from .secretariat import router as secretariat_router
-from .admin import router as admin_router
+from .student import router as student_router
+
 
 router = APIRouter()
 
