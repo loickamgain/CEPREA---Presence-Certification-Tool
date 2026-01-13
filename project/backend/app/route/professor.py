@@ -90,6 +90,16 @@ router = APIRouter()
 SESSION_CODE_SECRET = os.getenv("SESSION_CODE_SECRET", "ceprea-session-code-dev-secret")
 
 
+from datetime import datetime, timezone
+
+def to_utc(dt: datetime) -> datetime:
+    """Retourne un datetime timezone-aware en UTC (même si dt est naive)."""
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+
 # ============================================================
 # Fonctions utilitaires de normalisation (cohérentes avec auth/student)
 # ============================================================
@@ -389,7 +399,7 @@ async def generate_session_code(
 
     _ensure_prof_can_access_ue(db=db, prof_matricule=current_prof.matricule, ue_code=session.ue_code)
 
-    now = utcnow()
+    now = datetime.now(timezone.utc)
     expires_at = now + timedelta(minutes=validity_minutes)
 
     nonce = secrets.token_urlsafe(12)  # code alphanum unique
@@ -397,7 +407,6 @@ async def generate_session_code(
 
     sc = SessionCode(
         session_id=session.id,
-        ue_code=session.ue_code,
         nonce=nonce,
         signature=signature,
         expires_at=expires_at,
@@ -411,15 +420,19 @@ async def generate_session_code(
 
     # Invariant : le SessionCode n’est pas consommé et n’est pas expiré
     assert sc.consumed is False
-    assert sc.expires_at > now
+    expires_at = to_utc(sc.expires_at)
+    if expires_at <= now:
+        raise HTTPException(
+            status_code=400,
+            detail="Session code expiré."
+    )
 
     # qr_payload : ici on encode simplement l'id du SessionCode
-    qr_payload = sc.id
 
     return SessionCodeWithDisplay(
         session_code=sc,
         code_alphanum=sc.nonce,
-        qr_payload=qr_payload,
+        qr_payload=str(sc.id),
     )
 
 

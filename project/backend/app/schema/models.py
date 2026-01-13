@@ -91,8 +91,9 @@ class User(Base):
     role: Mapped[RoleEnum] = mapped_column(sa.Enum(RoleEnum, name="role_enum"), nullable=False)
     status: Mapped[UserStatusEnum] = mapped_column(sa.Enum(UserStatusEnum, name="user_status_enum"), nullable=False, default=UserStatusEnum.PENDING)
     date_naissance: Mapped[date] = mapped_column(Date, nullable=False)
-    created_at = mapped_column(DateTime, default=utcnow, nullable=False)
-    updated_at = mapped_column(DateTime, default=utcnow, onupdate=utcnow, nullable=False)
+    created_at = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
 
 
 
@@ -241,10 +242,9 @@ class SessionCode(Base):
 
     nonce: Mapped[str] = mapped_column(String(255), nullable=False)
     signature: Mapped[str] = mapped_column(String(255), nullable=False)
-    expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    expires_at = mapped_column(DateTime(timezone=True), nullable=False)
     consumed: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=sa.text("0"))
-    consumed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
-
+    consumed_at = mapped_column(DateTime(timezone=True), nullable=True)
     __table_args__ = (
         UniqueConstraint("session_id", "nonce", name="uq_session_codes_session_nonce"),
         Index("ix_session_codes_session", "session_id"),
@@ -272,7 +272,7 @@ class Presence(Base):
 
     status: Mapped[PresenceStatusEnum] = mapped_column(sa.Enum(PresenceStatusEnum, name="presence_status_enum"), nullable=False)
     heures_comptees: Mapped[Optional[Decimal]] = mapped_column(Numeric(5, 2), nullable=True)
-    horodatage: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    horodatage = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     __table_args__ = (
         
@@ -301,7 +301,7 @@ class JustificationDocument(Base):
     justif_type: Mapped[JustifTypeEnum] = mapped_column(sa.Enum(JustifTypeEnum, name="justif_type_enum"), nullable=False)
     fichier_ref: Mapped[str] = mapped_column(String(255), nullable=False)
     intitule: Mapped[str] = mapped_column(String(255), nullable=False)
-    date_depot: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    date_depot = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     # Relations
     presence = relationship("Presence", back_populates="justifications")
@@ -322,8 +322,9 @@ class Report(Base):
     student_matricule: Mapped[Optional[str]] = mapped_column(String(30), ForeignKey("users.matricule", ondelete="CASCADE"), nullable=True)
     ue_code: Mapped[Optional[str]] = mapped_column(String(20), ForeignKey("ues.code"), nullable=True)
 
-    periode_debut: Mapped[datetime] = mapped_column(DateTime, nullable=False)
-    periode_fin: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    periode_debut = mapped_column(DateTime(timezone=True), nullable=False)
+    periode_fin = mapped_column(DateTime(timezone=True), nullable=False)
+
 
     heures_inscrites: Mapped[Optional[Decimal]] = mapped_column(Numeric(6, 2), nullable=True)
     heures_suivies: Mapped[Optional[Decimal]] = mapped_column(Numeric(6, 2), nullable=True)
@@ -335,8 +336,7 @@ class Report(Base):
     par_type_tp: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSON, nullable=True)
 
     generated_by: Mapped[str] = mapped_column(String(30), ForeignKey("users.matricule", ondelete="CASCADE"), nullable=False)
-    date_generation: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
-
+    date_generation = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     # Relations
     ue = relationship("UE", back_populates="reports")
     generated_by_user = relationship("User", back_populates="reports_generated", foreign_keys=[generated_by])
