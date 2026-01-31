@@ -1,12 +1,60 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="fr">
   <head>
+    <!-- ================= META ================= -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CEPREA</title>
+    <meta
+      name="description"
+      content="CEPREA – Plateforme académique de certification de présence aux cours"
+    />
+
+    <!-- ================= TITLE ================= -->
+    <title>CEPREA – Certification de Présence aux Cours</title>
+
+    <!-- ================= FAVICON ================= -->
+    <!-- Place favicon.ico dans frontend_web/public/ -->
+    <link rel="icon" href="/favicon.ico" type="image/x-icon" />
+
+    <!-- ================= GOOGLE FONT ================= -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- ================= GLOBAL THEME VARIABLES ================= -->
+    <style>
+      :root {
+        --primary: #4eb848;
+        --primary-60: #358930;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        height: 100%;
+      }
+
+      body {
+        font-family: nunitosans, "Helvetica Neue", Helvetica, Arial, sans-serif;
+        font-weight: 400;
+        line-height: 1.5;
+        color: #334155;
+        background-color: #f8fafc;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+    </style>
   </head>
+
   <body>
+    <!-- ================= REACT ROOT ================= -->
     <div id="root"></div>
+
+    <!-- ================= VITE ENTRY ================= -->
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

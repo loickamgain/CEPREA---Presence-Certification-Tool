@@ -1,19 +1,173 @@
-Étape 5 – Lancer le projet avec Docker
-Dans un terminal, à la RACINE de ton projet (là où il y a docker-compose.yml) :
+Étape 5 – Lancer et tester le projet avec Docker
 
-7.1. Première fois : build + run
+Toutes les commandes suivantes doivent être exécutées dans un terminal, à la racine du projet
+(c’est-à-dire dans le dossier contenant docker-compose.yml).
+
+
+
+5.1. Prérequis avant lancement
+Vérifier que les outils suivants sont installés :
+docker -v
+docker compose version
+Si Docker et Docker Compose sont correctement installés, les versions s’affichent.
+
+
+5.2. Lancement en mode DÉVELOPPEMENT (DEV)
+Le mode développement permet : le hot reload du backend (FastAPI), le hot reload du frontend web (React),l’accès à Adminer pour la base de données.
+
+
+
+5.2.1. Premier lancement (build + run)
 docker compose up --build
-Docker va télécharger mysql:8.0, adminer, python:3.12-slim
-Il va construire l’image backend
-Puis lancer api, db, adminer
-Tu verras les logs de tout s’afficher dans le terminal.
 
-7.2. Lancer ensuite (sans rebuild)
-Pour les fois suivantes, si tu n’as pas modifié les Dockerfile :
--docker compose up
+Lors de ce premier lancement : Docker télécharge les images nécessaires :
+mysql:8.0
+adminer
+python:3.12-slim
+node:20-alpine
 
-Pour lancer en arrière-plan (détaché) :
--docker compose up -d
+Il construit : l’image du backend FastAPI, l’image du frontend web React
 
-Pour arrêter :
--docker compose down
+Il démarre les conteneurs :
+db (MySQL)
+api (FastAPI)
+frontend_web (React)
+adminer
+
+Les logs de tous les services s’affichent dans le terminal.
+
+
+
+5.2.2. Lancements suivants (sans rebuild)
+
+Si aucun Dockerfile n’a été modifié :
+docker compose up
+
+5.2.3. Lancer en arrière-plan (mode détaché)
+docker compose up -d
+
+Les conteneurs tournent en arrière-plan et le terminal est libéré.
+
+5.2.4. Arrêter les conteneurs
+docker compose down
+
+Pour arrêter et supprimer les volumes (supprime la base de données) :
+docker compose down -v
+
+
+
+5.3. Lancement en mode PRODUCTION (PROD)
+
+Le mode production correspond au rendu final : frontend web buildé et servi par Nginx, backend FastAPI sans reload, reverse proxy /api, base de données persistante, aucune dépendance de développement
+
+5.3.1. Lancer la production
+docker compose -f docker-compose.prod.yml up -d --build
+
+Ce que fait Docker : build le frontend React (optimisé), build l’API FastAPI
+
+démarre :
+MySQL
+API
+frontend web (Nginx)
+Nginx reverse proxy
+
+
+5.3.2. Arrêter la production
+docker compose -f docker-compose.prod.yml down
+
+5.4. Accès aux services (DEV)
+Service	URL
+Frontend Web	http://localhost:3000
+API FastAPI	http://localhost:8000/api/docs
+Adminer	http://localhost:8080
+MySQL (host)	localhost:3306
+
+
+5.5. Accès aux services (PROD)
+Service	URL
+Frontend Web	http://localhost/
+API FastAPI	http://localhost/api/docs
+
+En production, le frontend appelle l’API via /api grâce au reverse proxy Nginx.
+
+
+Étape 6 – Processus de test complet du site (validation finale)
+
+Cette étape permet de vérifier que tout le projet fonctionne de bout en bout.
+
+6.1. Test technique (infrastructure)
+
+Ouvrir le navigateur
+Vérifier que le frontend charge :
+DEV → http://localhost:3000
+PROD → http://localhost/
+
+Vérifier que l’API est accessible :
+http://localhost/api/docs(PROD)
+
+Vérifier qu’aucune erreur critique n’apparaît dans :
+la console navigateur
+les logs Docker
+
+
+6.2. Test fonctionnel – Authentification
+
+Accéder à la page de connexion
+Se connecter avec un compte existant :
+étudiant
+professeur
+admin / secrétariat
+
+Vérifier :
+la redirection correcte selon le rôle
+l’affichage du tableau de bord correspondant
+la persistance de la session (refresh page)
+
+6.3. Test fonctionnel – Professeur
+
+Se connecter en tant que professeur
+Accéder à la liste de ses sessions
+Générer un QR Code de présence
+
+Vérifier :
+l’affichage du QR
+la validité temporelle du code
+
+6.4. Test fonctionnel – Étudiant (Web ou Mobile)
+
+Se connecter en tant qu’étudiant
+(Mobile) Scanner le QR Code via l’application React Native
+
+Vérifier :
+l’enregistrement de la présence
+le message de confirmation
+
+Vérifier sur le web :
+l’historique des présences
+le statut de la séance
+
+6.5. Test de cohérence finale
+
+Les données sont bien enregistrées en base
+Les rôles sont respectés (accès restreints)
+Les erreurs sont gérées proprement (messages clairs)
+Le site reste fonctionnel après redémarrage Docker
+
+7. Conclusion 
+
+À l’issue de ces étapes :
+le projet est déployable en une commande : docker compose -f docker-compose.prod.yml up -d --build
+l’architecture DEV / PROD est claire
+le frontend et le backend sont intégrés correctement
+le système est fonctionnel, sécurisé et démontrable
+
+Commandes utiles après déploiement
+Voir l’état des conteneurs : docker compose -f docker-compose.prod.yml ps
+
+Voir les logs : docker compose -f docker-compose.prod.yml logs -f
+
+Arrêter le projet : docker compose -f docker-compose.prod.yml down
+
+Arrêter et supprimer les données : docker compose -f docker-compose.prod.yml down -v
+
+Ce processus correspond aux bonnes pratiques professionnelles attendues pour notre projet académique.

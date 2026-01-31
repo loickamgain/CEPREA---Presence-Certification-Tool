@@ -1,40 +1,44 @@
 # -----------------------------
-#  Image de base Python
+#  Base Python
 # -----------------------------
 FROM python:3.12-slim
 
-# Pas de .pyc + logs sans buffer
-ENV PYTHONDONTWRITEBYTECODE=1
-ENV PYTHONUNBUFFERED=1
+# Comportement Python/Pip propre en container
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=100
 
-# Dossier de travail dans le conteneur
 WORKDIR /app
 
 # -----------------------------
-#  Installer dépendances système
-#  (nécessaires pour MySQL)
+#  Dépendances système MySQL
 # -----------------------------
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     default-libmysqlclient-dev \
     pkg-config \
-    && rm -rf /var/lib/apt/lists/*
+  && rm -rf /var/lib/apt/lists/*
 
 # -----------------------------
-#  Installer les dépendances Python
+#  Dépendances Python (cache efficace)
 # -----------------------------
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY requirements.txt /app/requirements.txt
+RUN python -m pip install --upgrade pip \
+  && pip install --no-cache-dir -r /app/requirements.txt
 
 # -----------------------------
-#  Copier tout ton code backend
+#  Code application
 # -----------------------------
-COPY . .
+COPY . /app
 
-# Exposer le port utilisé par Uvicorn
+# -----------------------------
+#  Option "pro" : user non-root
+#  (facultatif mais recommandé)
+# -----------------------------
+RUN useradd -m appuser && chown -R appuser:appuser /app
+USER appuser
+
 EXPOSE 8000
 
-# -----------------------------
-#  Lancement de FastAPI
-# -----------------------------
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
