@@ -2,13 +2,14 @@ import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { adminCreateUser, adminListUsers } from "../../api/admin";
+import { Role } from "../../api/auth";
 import { PATHS } from "../../router/paths";
 import { Section } from "../../components/ui/Section";
 import { DataTable } from "../../components/ui/DataTable";
 import { FormField } from "../../components/ui/FormField";
 import { Badge } from "../../components/ui/Badge";
 
-const ROLES = ["ETUDIANT", "PROFESSEUR", "SECRETARIAT", "ADMIN"];
+const ROLES: Role[] = ["ETUDIANT", "PROFESSEUR", "SECRETARIAT", "ADMIN"];
 const STATUSES = ["PENDING", "ACTIVE", "REFUSED", "SUSPENDED"];
 const STATUS_VARIANT: Record<string, "warn" | "success" | "danger" | "neutral"> = {
   PENDING: "warn",
@@ -18,7 +19,7 @@ const STATUS_VARIANT: Record<string, "warn" | "success" | "danger" | "neutral"> 
 };
 
 export default function AdminUsersPage() {
-  const [role, setRole] = useState("");
+  const [role, setRole] = useState<Role | "">("");
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
 
@@ -40,7 +41,7 @@ export default function AdminUsersPage() {
   const [nom, setNom] = useState("");
   const [prenom, setPrenom] = useState("");
   const [dateNaissance, setDateNaissance] = useState("");
-  const [newRole, setNewRole] = useState("ETUDIANT");
+  const [newRole, setNewRole] = useState<Role>("ETUDIANT");
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
   const [matricule, setMatricule] = useState("");
@@ -67,7 +68,11 @@ export default function AdminUsersPage() {
       <Section title="Utilisateurs" description="Liste, recherche et création d'utilisateurs.">
         <div className="mb-4 grid gap-4 sm:grid-cols-3">
           <FormField label="Rôle">
-            <select className="w-full" value={role} onChange={(e) => setRole(e.target.value)}>
+            <select
+              className="w-full"
+              value={role}
+              onChange={(e) => setRole(e.target.value as Role | "")}
+            >
               <option value="">Tous</option>
               {ROLES.map((r) => (
                 <option key={r} value={r}>
@@ -149,7 +154,7 @@ export default function AdminUsersPage() {
             <input type="date" className="w-full" value={dateNaissance} onChange={(e) => setDateNaissance(e.target.value)} />
           </FormField>
           <FormField label="Rôle">
-            <select className="w-full" value={newRole} onChange={(e) => setNewRole(e.target.value)}>
+            <select className="w-full" value={newRole} onChange={(e) => setNewRole(e.target.value as Role)}>
               {ROLES.map((r) => (
                 <option key={r} value={r}>
                   {r}

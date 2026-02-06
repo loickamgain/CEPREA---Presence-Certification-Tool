@@ -43,7 +43,10 @@ export default function StudentUesAvailablePage() {
                   <button
                     className="btn btn-secondary btn-xs"
                     onClick={() => {
-                      console.assert(row.code, "[StudentUesAvailable] code requis");
+                      console.assert(
+                        typeof row.code === "string" && row.code.trim().length > 0,
+                        "[StudentUesAvailable] code requis"
+                      );
                       enrollMutation.mutate({ ue_code: row.code });
                     }}
                   >
