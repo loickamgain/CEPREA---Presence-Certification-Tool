@@ -63,13 +63,13 @@ def _dashboard_path_for_role(role: RoleEnum) -> str:
     Le front peut l'utiliser pour rediriger après login.
     """
     if role == RoleEnum.ETUDIANT:
-        return "/dashboard/student"
+        return "/student/sessions"
     if role == RoleEnum.PROFESSEUR:
-        return "/dashboard/professor"
+        return "/professor/sessions"
     if role == RoleEnum.SECRETARIAT:
-        return "/dashboard/secretariat"
+        return "/secretariat/ues"
     if role == RoleEnum.ADMIN:
-        return "/dashboard/admin"
+        return "/admin/overview"
 
     # Sécurité : ne devrait jamais arriver
     raise ValueError("Rôle inconnu pour la redirection dashboard.")

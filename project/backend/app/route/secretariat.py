@@ -28,7 +28,7 @@ from __future__ import annotations
 # ============================================================
 import csv
 import io
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from typing import Dict, List, Optional, Tuple
 
 # ============================================================
@@ -73,6 +73,7 @@ from app.schema.schema import (
     ReportOut,
     SessionCreate,
     SessionOut,
+    SessionUpdate,
     StudentUECreate,
     StudentUEOut,
     StudentUeStatsForSecretariat,
@@ -209,6 +210,32 @@ def _aggregate_presence_hours(presences: List[Presence]) -> Dict[str, float]:
 # ============================================================
 # 1. CRUD UEs
 # ============================================================
+
+@router.get("/ues", response_model=List[UEOut], tags=["secretariat"])
+async def list_ues(
+    current_sec: User = Depends(require_secretariat),
+    db: Session = Depends(get_db),
+):
+    """
+    Liste toutes les UEs.
+    """
+    assert current_sec.role == RoleEnum.SECRETARIAT
+    return db.query(UE).order_by(UE.code.asc()).all()
+
+@router.get("/ues/{code}", response_model=UEOut, tags=["secretariat"])
+async def get_ue(
+    code: str,
+    current_sec: User = Depends(require_secretariat),
+    db: Session = Depends(get_db),
+):
+    """
+    Détail d'une UE.
+    """
+    assert current_sec.role == RoleEnum.SECRETARIAT
+    ue = db.get(UE, code)
+    if not ue:
+        raise HTTPException(status_code=404, detail="UE introuvable.")
+    return ue
 
 @router.post("/ues", response_model=UEOut, tags=["secretariat"])
 async def create_ue(
@@ -384,12 +411,123 @@ async def create_session(
         loc = db.get(Location, location_nom)
         if not loc:
             raise HTTPException(status_code=404, detail="Location introuvable.")
+        data["location_nom"] = location_nom
 
     session = SessionModel(**data)
     db.add(session)
     db.commit()
     db.refresh(session)
     return session
+
+
+@router.get("/sessions", response_model=List[SessionOut], tags=["secretariat"])
+async def list_sessions(
+    start: Optional[datetime] = None,
+    end: Optional[datetime] = None,
+    ue_code: Optional[str] = None,
+    heure_min: Optional[time] = None,
+    heure_max: Optional[time] = None,
+    current_sec: User = Depends(require_secretariat),
+    db: Session = Depends(get_db),
+):
+    """
+    Liste les sessions sur une période (dates) + fenêtre horaire optionnelle.
+    Si start/end ne sont pas fournis, on prend [aujourd'hui, aujourd'hui+7j[.
+    """
+    assert current_sec.role == RoleEnum.SECRETARIAT
+
+    now = datetime.now()
+    if start is None and end is None:
+        start = now
+        end = now + timedelta(days=7)
+    elif start is None or end is None:
+        raise HTTPException(status_code=400, detail="Fournis start ET end ensemble (période).")
+
+    start_date, end_date = _assert_valid_period(start, end)
+    _assert_valid_time_window(heure_min, heure_max)
+
+    q = db.query(SessionModel)
+    if ue_code:
+        q = q.filter(SessionModel.ue_code == ue_code)
+
+    q = _apply_period_and_time_window(q, start_date, end_date, heure_min, heure_max)
+    return q.order_by(SessionModel.jour.asc(), SessionModel.start_time.asc()).all()
+
+
+@router.get("/sessions/{session_id}", response_model=SessionOut, tags=["secretariat"])
+async def get_session_detail(
+    session_id: str,
+    current_sec: User = Depends(require_secretariat),
+    db: Session = Depends(get_db),
+):
+    """
+    Détail d'une session.
+    """
+    assert current_sec.role == RoleEnum.SECRETARIAT
+    session = db.get(SessionModel, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session introuvable.")
+    return session
+
+
+@router.patch("/sessions/{session_id}", response_model=SessionOut, tags=["secretariat"])
+async def update_session(
+    session_id: str,
+    payload: SessionUpdate,
+    current_sec: User = Depends(require_secretariat),
+    db: Session = Depends(get_db),
+):
+    """
+    Met à jour une session.
+    """
+    assert current_sec.role == RoleEnum.SECRETARIAT
+
+    session = db.get(SessionModel, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session introuvable.")
+
+    data = payload.model_dump(exclude_unset=True)
+    if not data:
+        return session
+
+    # Validation horaire si nécessaire
+    new_start = data.get("start_time", session.start_time)
+    new_end = data.get("end_time", session.end_time)
+    if new_start and new_end and new_end <= new_start:
+        raise HTTPException(status_code=400, detail="end_time doit être strictement > start_time.")
+
+    # Gestion distance / location
+    if "is_distance" in data and data["is_distance"] is True:
+        data["location_nom"] = None
+    elif "location_nom" in data and data["location_nom"]:
+        loc = db.get(Location, data["location_nom"])
+        if not loc:
+            raise HTTPException(status_code=404, detail="Location introuvable.")
+
+    for field, value in data.items():
+        setattr(session, field, value)
+
+    db.commit()
+    db.refresh(session)
+    return session
+
+
+@router.delete("/sessions/{session_id}", tags=["secretariat"])
+async def delete_session(
+    session_id: str,
+    current_sec: User = Depends(require_secretariat),
+    db: Session = Depends(get_db),
+):
+    """
+    Supprime une session.
+    """
+    assert current_sec.role == RoleEnum.SECRETARIAT
+    session = db.get(SessionModel, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session introuvable.")
+    db.delete(session)
+    db.commit()
+    return {"detail": "Session supprimée."}
 
 
 

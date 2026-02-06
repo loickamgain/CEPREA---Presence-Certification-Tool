@@ -75,6 +75,7 @@ from app.schema.schema import (
     PresenceUpdate,
     ProfessorEnrollUERequest,
     ProfessorUeStats,
+    SessionCodeOut,
     SessionCodeWithDisplay,
     SessionOut,
     SessionPresenceStudent,
@@ -434,6 +435,39 @@ async def generate_session_code(
         code_alphanum=sc.nonce,
         qr_payload=str(sc.id),
     )
+
+@router.post(
+    "/session-codes/{session_code_id}/revoke",
+    response_model=SessionCodeOut,
+    tags=["professor"],
+)
+async def revoke_session_code(
+    session_code_id: str,
+    current_prof: User = Depends(require_professor),
+    db: Session = Depends(get_db),
+):
+    """
+    Révoque manuellement un SessionCode (consumed=True).
+    Utilisé pour invalider un QR avant expiration.
+    """
+    assert current_prof.role == RoleEnum.PROFESSEUR
+
+    sc = db.get(SessionCode, session_code_id)
+    if not sc:
+        raise HTTPException(status_code=404, detail="SessionCode introuvable.")
+
+    session = sc.session or db.get(SessionModel, sc.session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session associée introuvable.")
+
+    _ensure_prof_can_access_ue(db=db, prof_matricule=current_prof.matricule, ue_code=session.ue_code)
+
+    sc.consumed = True
+    sc.consumed_at = utcnow()
+    db.commit()
+    db.refresh(sc)
+
+    return sc
 
 
 # ============================================================

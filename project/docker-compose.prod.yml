@@ -31,11 +31,11 @@ services:
       --host 0.0.0.0
       --port 8000
 
-  nginx:
+  web:
     build:
-      context: .
-      dockerfile: nginx/Dockerfile
-    container_name: ceprea_nginx
+      context: ./frontend_web
+      dockerfile: Dockerfile.prod
+    container_name: ceprea_web
     restart: unless-stopped
     ports:
       - "80:80"

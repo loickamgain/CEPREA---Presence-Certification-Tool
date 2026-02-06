@@ -3,10 +3,10 @@ import { GraduationCap, ShieldCheck, QrCode, Users } from "lucide-react";
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen">
       {/* Header */}
-      <header className="border-b bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-8 py-5">
+      <header className="surface-card mx-auto mt-6 max-w-6xl px-6 py-4">
+        <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary text-white">
               <GraduationCap size={20} />
@@ -17,13 +17,13 @@ export default function Home() {
           <nav className="flex gap-3">
             <Link
               to="/login"
-              className="rounded-md px-4 py-2 text-sm font-medium hover:bg-slate-100"
+              className="btn btn-secondary"
             >
               Connexion
             </Link>
             <Link
               to="/register"
-              className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-white hover:bg-primary-60"
+              className="btn btn-primary"
             >
               Inscription
             </Link>
@@ -32,7 +32,7 @@ export default function Home() {
       </header>
 
       {/* Hero */}
-      <main className="mx-auto max-w-7xl px-8 py-24">
+      <main className="mx-auto max-w-6xl px-6 py-24">
         <div className="grid grid-cols-1 gap-16 md:grid-cols-2 items-center">
           <div>
             <h1 className="text-4xl font-semibold leading-tight tracking-tight text-slate-900">
@@ -50,14 +50,14 @@ export default function Home() {
             <div className="mt-8 flex gap-4">
               <Link
                 to="/login"
-                className="rounded-lg bg-primary px-6 py-3 text-white font-medium hover:bg-primary-60"
+                className="btn btn-primary"
               >
                 Accéder à la plateforme
               </Link>
 
               <Link
                 to="/register"
-                className="rounded-lg border border-slate-300 px-6 py-3 font-medium hover:bg-slate-100"
+                className="btn btn-secondary"
               >
                 Créer un compte
               </Link>
@@ -65,7 +65,7 @@ export default function Home() {
           </div>
 
           {/* Card */}
-          <div className="rounded-2xl bg-white p-8 shadow-sm border border-slate-100">
+          <div className="surface-card p-8">
             <h3 className="text-lg font-semibold text-slate-900">
               Fonctionnalités principales
             </h3>
@@ -92,8 +92,8 @@ export default function Home() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t bg-white">
-        <div className="mx-auto max-w-7xl px-8 py-6 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+      <footer className="surface-card mx-auto mb-8 max-w-6xl px-6 py-6">
+        <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <p className="text-sm text-slate-500">
             © {new Date().getFullYear()} CEPREA — Projet académique UNamur
           </p>
@@ -129,6 +129,8 @@ function Feature({
   title: string;
   description: string;
 }) {
+  console.assert(typeof title === "string", "[Home] title requis");
+
   return (
     <li className="flex gap-4">
       <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-green-50 text-primary">

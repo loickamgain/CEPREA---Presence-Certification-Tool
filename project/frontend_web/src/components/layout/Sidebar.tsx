@@ -1,54 +1,118 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
 import { useAuth } from "../../auth/AuthProvider";
+import { PATHS } from "../../router/paths";
 
-const linkClass = ({ isActive }: any) =>
-  `block rounded-lg px-3 py-2 text-sm ${isActive ? "bg-gray-900 text-white" : "text-gray-700 hover:bg-gray-100"}`;
+type NavItem = { to: string; label: string };
+type NavSection = { title: string; items: NavItem[] };
+
+const linkClass = ({ isActive }: { isActive: boolean }) =>
+  `nav-link ${isActive ? "nav-link-active" : ""}`;
 
 export function Sidebar() {
   const { role } = useAuth();
+  console.assert(!role || typeof role === "string", "[Sidebar] role invalide");
 
-  const common = [{ to: "/me", label: "Mon profil" }];
+  const common: NavItem[] = [{ to: PATHS.common.me, label: "Mon profil" }];
 
-  const byRole: Record<string, { to: string; label: string }[]> = {
+  // Group navigation items by role for faster scanning.
+  const byRole: Record<string, NavSection[]> = {
     ETUDIANT: [
-      { to: "/student/sessions", label: "Mes sessions" },
-      { to: "/student/presences", label: "Mes présences" },
-      ...common,
+      {
+        title: "Suivi",
+        items: [
+          { to: PATHS.student.sessions, label: "Mes sessions" },
+          { to: PATHS.student.presences, label: "Mes présences" },
+          { to: PATHS.student.checkin, label: "Check-in" },
+        ],
+      },
+      {
+        title: "Unités d'enseignement",
+        items: [
+          { to: PATHS.student.uesAvailable, label: "UE disponibles" },
+          { to: PATHS.student.uesMy, label: "Mes UE" },
+          { to: PATHS.student.uesEnroll, label: "Inscription UE" },
+          { to: PATHS.student.justifications, label: "Justificatifs" },
+          { to: PATHS.student.statsByUe, label: "Stats par UE" },
+        ],
+      },
+      { title: "Compte", items: common },
     ],
     PROFESSEUR: [
-      { to: "/professor/sessions", label: "Mes sessions" },
-      { to: "/professor/stats", label: "Statistiques" },
-      ...common,
+      {
+        title: "Enseignement",
+        items: [
+          { to: PATHS.professor.sessions, label: "Mes sessions" },
+          { to: PATHS.professor.ues, label: "Mes UE" },
+          { to: PATHS.professor.uesEnroll, label: "Associer UE" },
+        ],
+      },
+      {
+        title: "Présences",
+        items: [
+          { to: PATHS.professor.presencesManual, label: "Présence manuelle" },
+          { to: PATHS.professor.justifications, label: "Justificatifs" },
+          { to: PATHS.professor.statsByUe, label: "Stats par UE" },
+        ],
+      },
+      { title: "Compte", items: common },
     ],
     SECRETARIAT: [
-      { to: "/secretariat/users", label: "Utilisateurs" },
-      { to: "/secretariat/reports", label: "Rapports" },
-      ...common,
+      {
+        title: "Pilotage",
+        items: [
+          { to: PATHS.secretariat.ues, label: "UE (CRUD)" },
+          { to: PATHS.secretariat.sessions, label: "Sessions" },
+          { to: PATHS.secretariat.presences, label: "Présences" },
+        ],
+      },
+      {
+        title: "Rapports",
+        items: [
+          { to: PATHS.secretariat.reportsGlobal, label: "Rapport global" },
+          { to: PATHS.secretariat.reportsGlobalByUe, label: "Rapport par UE" },
+          { to: PATHS.secretariat.reportsGlobalByBloc, label: "Rapport par bloc" },
+          { to: PATHS.secretariat.reportsStudent, label: "Rapport étudiant" },
+        ],
+      },
+      { title: "Compte", items: common },
     ],
     ADMIN: [
-      { to: "/admin/users", label: "Gestion utilisateurs" },
-      { to: "/admin/ues", label: "UE & affectations" },
-      ...common,
+      {
+        title: "Administration",
+        items: [
+          { to: PATHS.admin.overview, label: "Overview" },
+          { to: PATHS.admin.users, label: "Gestion utilisateurs" },
+        ],
+      },
+      { title: "Compte", items: common },
     ],
   };
 
-  const items = role ? byRole[role] ?? common : common;
+  const sections = role ? byRole[role] ?? [{ title: "Compte", items: common }] : [{ title: "Compte", items: common }];
 
   return (
-    <aside className="sticky top-0 h-screen w-64 border-r bg-white p-4">
-      <div className="mb-6 rounded-xl bg-gray-900 px-4 py-3 text-white">
-        <div className="text-xs opacity-80">Projet</div>
+    <aside className="sidebar">
+      <div className="surface-card sidebar-brand">
+        <div className="text-xs uppercase tracking-wide text-slate-500">Projet</div>
         <div className="text-lg font-semibold">CEPREA</div>
+        <div className="mt-2 text-xs text-slate-500">Suivi de présences</div>
       </div>
 
-      <nav className="space-y-1">
-        {items.map((it) => (
-          <NavLink key={it.to} to={it.to} className={linkClass}>
-            {it.label}
-          </NavLink>
+      <div className="surface-card mt-4 p-3">
+        {sections.map((section) => (
+          <div className="nav-section" key={section.title}>
+            <div className="nav-section-title">{section.title}</div>
+            <nav className="space-y-1">
+              {section.items.map((it) => (
+                <NavLink key={it.to} to={it.to} className={linkClass}>
+                  {it.label}
+                </NavLink>
+              ))}
+            </nav>
+          </div>
         ))}
-      </nav>
+      </div>
     </aside>
   );
 }

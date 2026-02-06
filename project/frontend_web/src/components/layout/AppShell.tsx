@@ -3,13 +3,16 @@ import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  console.assert(children !== undefined, "[AppShell] children requis");
+
   return (
-    <div className="min-h-screen bg-gray-50 text-gray-900">
-      <div className="mx-auto flex max-w-7xl">
+    <div className="min-h-screen text-slate-900">
+      {/* Shared shell layout: sidebar + main column with sticky topbar */}
+      <div className="app-shell">
         <Sidebar />
-        <div className="flex-1">
+        <div className="app-main">
           <Topbar />
-          <main className="p-6">{children}</main>
+          <main className="app-content">{children}</main>
         </div>
       </div>
     </div>

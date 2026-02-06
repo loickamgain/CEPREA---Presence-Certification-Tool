@@ -1,5 +1,6 @@
 {
   "devDependencies": {
+    "@tanstack/react-query-devtools": "^5.91.3",
     "@types/node": "^25.0.10"
   }
 }

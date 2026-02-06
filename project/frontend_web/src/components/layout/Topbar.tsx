@@ -1,27 +1,29 @@
 import React from "react";
 import { useAuth } from "../../auth/AuthProvider";
+import { Badge } from "../ui/Badge";
 
 export function Topbar() {
   const { user, role, signOut } = useAuth();
+  console.assert(typeof signOut === "function", "[Topbar] signOut requis");
+
+  const displayName = [user?.prenom, user?.nom].filter(Boolean).join(" ") || "Utilisateur";
 
   return (
-    <header className="sticky top-0 z-10 border-b bg-white/80 backdrop-blur">
-      <div className="flex items-center justify-between px-6 py-3">
+    <header className="sticky top-4 z-10">
+      <div className="surface-card topbar-card">
         <div>
-          <div className="text-sm text-gray-500">CEPREA</div>
-          <div className="text-base font-semibold">Tableau de bord</div>
+          <div className="text-xs uppercase tracking-wide text-slate-500">CEPREA</div>
+          <div className="text-lg font-semibold">Tableau de bord</div>
         </div>
 
         <div className="flex items-center gap-3">
+          {/* User identity chip for quick scanning */}
           <div className="text-right">
-            <div className="text-sm font-medium">{user?.prenom} {user?.nom}</div>
-            <div className="text-xs text-gray-500">{role}</div>
+            <div className="text-sm font-semibold">{displayName}</div>
+            {role ? <Badge variant="neutral">{role}</Badge> : null}
           </div>
 
-          <button
-            onClick={signOut}
-            className="rounded-lg border bg-white px-3 py-2 text-sm hover:bg-gray-50"
-          >
+          <button onClick={signOut} className="btn btn-secondary">
             Déconnexion
           </button>
         </div>

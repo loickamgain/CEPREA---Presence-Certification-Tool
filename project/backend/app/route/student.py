@@ -355,9 +355,7 @@ async def checkin_with_session_code(
         )
         db.add(presence)
 
-    sc.consumed = True
-    sc.consumed_at = now
-
+    # NB: consumed est réservé à la révocation manuelle (pas auto à chaque scan)
     db.add(sc)
     db.commit()
     db.refresh(presence)
