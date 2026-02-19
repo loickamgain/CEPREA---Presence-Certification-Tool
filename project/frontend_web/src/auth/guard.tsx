@@ -2,6 +2,7 @@ import React from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthProvider";
 import { Role } from "../api/auth";
+import { PATHS } from "../router/paths";
 
 function FullPageLoader() {
   return <div className="p-6">Chargement…</div>;
@@ -23,7 +24,7 @@ export function RequireAuth({ children }: { children: React.ReactNode }) {
 
   if (!token) {
     // On garde "from" pour pouvoir revenir après login
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+    return <Navigate to={PATHS.public.login} replace state={{ from: location.pathname }} />;
   }
 
   return <>{children}</>;
@@ -48,7 +49,7 @@ export function RequireRole({
   console.assert(Array.isArray(allowed) && allowed.length > 0, "[RequireRole] allowed doit contenir au moins un rôle.");
 
   if (!role || !allowed.includes(role)) {
-    return <Navigate to="/forbidden" replace />;
+    return <Navigate to={PATHS.public.forbidden} replace />;
   }
 
   return <>{children}</>;

@@ -9,7 +9,9 @@
  */
 export const PATHS = {
   public: {
+    home: "/",
     login: "/login",
+    register: "/register",
     forbidden: "/forbidden",
   },
 

@@ -146,6 +146,7 @@ def insert_admin(session: Session) -> None:
         nom=admin_nom,
         prenom=admin_prenom,
         email=admin_email,
+        photo_url=None,
         password_hash=admin_password_hash,
         role=RoleEnum.ADMIN,
         status=UserStatusEnum.ACTIVE,

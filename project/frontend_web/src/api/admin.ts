@@ -19,6 +19,7 @@ export type UserOut = {
   role: Role;
   status: string;
   date_naissance: ISODate;
+  photo_url?: string | null;
   created_at: ISODateTime;
   updated_at: ISODateTime;
 };
@@ -120,4 +121,3 @@ export async function adminDeleteUser(matricule: string): Promise<void> {
   assertNonEmptyString(matricule, "matricule");
   await http.delete(`/admin/users/${encodeURIComponent(matricule)}`);
 }
-

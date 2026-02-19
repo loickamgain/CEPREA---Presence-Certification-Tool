@@ -82,61 +82,63 @@ export default function AdminUserEditPage() {
       </Section>
 
       <Section title="Mise à jour">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Nom">
-            <input
-              className="w-full"
-              value={nom}
-              onChange={(e) => setNom(e.target.value)}
-              placeholder={data?.nom}
-            />
-          </FormField>
-          <FormField label="Prénom">
-            <input
-              className="w-full"
-              value={prenom}
-              onChange={(e) => setPrenom(e.target.value)}
-              placeholder={data?.prenom}
-            />
-          </FormField>
-          <FormField label="Statut">
-            <select className="w-full" value={status} onChange={(e) => setStatus(e.target.value)}>
-              <option value="">(inchangé)</option>
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </FormField>
-          <FormField label="Nouveau mot de passe">
-            <input type="password" className="w-full" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </FormField>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button
-            className="btn btn-primary"
-            onClick={handleUpdate}
-            disabled={updateMutation.isPending}
-          >
-            {updateMutation.isPending ? "Mise à jour..." : "Mettre à jour"}
-          </button>
-          <button className="btn btn-secondary btn-xs" onClick={() => activateMutation.mutate()}>
-            Activer
-          </button>
-          <button className="btn btn-secondary btn-xs" onClick={() => suspendMutation.mutate()}>
-            Suspendre
-          </button>
-          <button className="btn btn-secondary btn-xs" onClick={() => refuseMutation.mutate()}>
-            Refuser
-          </button>
-          <button className="btn btn-danger btn-xs" onClick={() => deleteMutation.mutate()}>
-            Supprimer
-          </button>
-          <span className="text-sm text-slate-600">
-            {updateMutation.isSuccess ? "Utilisateur mis à jour." : null}
-            {updateMutation.isError ? "Erreur lors de la mise à jour." : null}
-          </span>
+        <div className="form-stack">
+          <div className="form-grid sm:grid-cols-2">
+            <FormField label="Nom">
+              <input
+                className="w-full"
+                value={nom}
+                onChange={(e) => setNom(e.target.value)}
+                placeholder={data?.nom}
+              />
+            </FormField>
+            <FormField label="Prénom">
+              <input
+                className="w-full"
+                value={prenom}
+                onChange={(e) => setPrenom(e.target.value)}
+                placeholder={data?.prenom}
+              />
+            </FormField>
+            <FormField label="Statut">
+              <select className="w-full" value={status} onChange={(e) => setStatus(e.target.value)}>
+                <option value="">(inchangé)</option>
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label="Nouveau mot de passe">
+              <input type="password" className="w-full" value={password} onChange={(e) => setPassword(e.target.value)} />
+            </FormField>
+          </div>
+          <div className="form-actions">
+            <button
+              className="btn btn-primary"
+              onClick={handleUpdate}
+              disabled={updateMutation.isPending}
+            >
+              {updateMutation.isPending ? "Mise à jour..." : "Mettre à jour"}
+            </button>
+            <button className="btn btn-secondary btn-xs" onClick={() => activateMutation.mutate()}>
+              Activer
+            </button>
+            <button className="btn btn-secondary btn-xs" onClick={() => suspendMutation.mutate()}>
+              Suspendre
+            </button>
+            <button className="btn btn-secondary btn-xs" onClick={() => refuseMutation.mutate()}>
+              Refuser
+            </button>
+            <button className="btn btn-danger btn-xs" onClick={() => deleteMutation.mutate()}>
+              Supprimer
+            </button>
+            <span className="text-sm text-slate-600">
+              {updateMutation.isSuccess ? "Utilisateur mis à jour." : null}
+              {updateMutation.isError ? "Erreur lors de la mise à jour." : null}
+            </span>
+          </div>
         </div>
       </Section>
     </div>

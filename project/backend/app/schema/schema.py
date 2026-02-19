@@ -60,6 +60,7 @@ class UserOut(BaseModel):
     role: RoleEnum
     status: UserStatusEnum
     date_naissance: date
+    photo_url: Optional[str] = None
 
     created_at: datetime
     updated_at: datetime
@@ -74,6 +75,7 @@ class UserMini(BaseModel):
     prenom: str
     email: str
     role: RoleEnum
+    photo_url: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -89,6 +91,13 @@ class UserSelfUpdate(BaseModel):
     """
     nom: Optional[str] = None
     prenom: Optional[str] = None
+
+
+class UserPhotoUpdate(BaseModel):
+    """
+    Mise à jour de la photo de profil (URL ou data URL).
+    """
+    photo_url: Optional[str] = None
 
 # =====================================================
 # UEd

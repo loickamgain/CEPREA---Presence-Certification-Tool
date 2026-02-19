@@ -1,16 +1,6 @@
 @import "tailwindcss";
 
-:root {
-  --primary: #4eb848;
-  --primary-60: #358930;
-}
-
-body {
-  font-family: nunitosans, "Helvetica Neue", Helvetica, Arial, sans-serif;
-  font-weight: 400;
-  line-height: 1.5;
-  color: #334155;
-  background: #f8fafc; /* fond soft */
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
+/*
+  Ce fichier n'est pas importé par défaut.
+  Les styles globaux sont dans src/styles/index.css.
+*/

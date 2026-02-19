@@ -6,8 +6,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   console.assert(children !== undefined, "[AppShell] children requis");
 
   return (
-    <div className="min-h-screen text-slate-900">
-      {/* Shared shell layout: sidebar + main column with sticky topbar */}
+    <div className="min-h-screen">
+      {/* Mise en page globale : sidebar + colonne principale */}
       <div className="app-shell">
         <Sidebar />
         <div className="app-main">

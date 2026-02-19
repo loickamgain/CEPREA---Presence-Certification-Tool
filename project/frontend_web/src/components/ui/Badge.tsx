@@ -2,7 +2,7 @@ import React from "react";
 
 type BadgeVariant = "default" | "success" | "warn" | "danger" | "neutral";
 
-// Map variants to CSS utilities for consistent status colors.
+// Mappe les variantes vers les classes CSS pour des statuts cohérents.
 const VARIANT_CLASS: Record<BadgeVariant, string> = {
   default: "badge",
   success: "badge badge-success",

@@ -22,7 +22,7 @@ from app.core.security import (
 from app.core.deps import get_current_active_user
 from app.database.database import get_db
 from app.schema.models import User, UserStatusEnum, RoleEnum
-from app.schema.schema import UserOut, UserRegister
+from app.schema.schema import UserOut, UserRegister, UserPhotoUpdate
 from app.core.identity import (
     normalize_nom_for_db,
     normalize_prenom_for_db,
@@ -298,6 +298,27 @@ async def read_me(current_user=Depends(get_current_active_user)):
     """
     Retourne le profil de l'utilisateur actuellement authentifié (et actif).
     """
+    return current_user
+
+
+# =====================================================
+# 5bis. /auth/me/photo : mise à jour photo de profil
+# =====================================================
+
+@router.patch("/me/photo", response_model=UserOut, tags=["auth"])
+async def update_my_photo(
+    payload: UserPhotoUpdate,
+    current_user: User = Depends(get_current_active_user),
+    db: Session = Depends(get_db),
+):
+    """
+    Met à jour la photo de profil pour l'utilisateur courant.
+    """
+    if payload.photo_url is not None:
+        current_user.photo_url = payload.photo_url.strip() or None
+        db.commit()
+        db.refresh(current_user)
+
     return current_user
 
 

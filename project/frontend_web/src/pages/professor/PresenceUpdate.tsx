@@ -37,41 +37,43 @@ export default function ProfessorPresenceUpdatePage() {
   return (
     <div className="space-y-6">
       <Section title="Mettre à jour une présence" description={`Presence: ${presenceId}`}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Statut">
-            <select
-              className="w-full"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
+        <div className="form-stack">
+          <div className="form-grid sm:grid-cols-2">
+            <FormField label="Statut">
+              <select
+                className="w-full"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            <FormField label="Heures comptées (optionnel)">
+              <input
+                className="w-full"
+                value={hours}
+                onChange={(e) => setHours(e.target.value)}
+                placeholder="ex: 1.5"
+              />
+            </FormField>
+          </div>
+          <div className="form-actions">
+            <button
+              className="btn btn-primary"
+              onClick={handleUpdate}
+              disabled={mutation.isPending}
             >
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </FormField>
-          <FormField label="Heures comptées (optionnel)">
-            <input
-              className="w-full"
-              value={hours}
-              onChange={(e) => setHours(e.target.value)}
-              placeholder="ex: 1.5"
-            />
-          </FormField>
-        </div>
-        <div className="mt-4 flex items-center gap-3">
-          <button
-            className="btn btn-primary"
-            onClick={handleUpdate}
-            disabled={mutation.isPending}
-          >
-            {mutation.isPending ? "Mise à jour..." : "Mettre à jour"}
-          </button>
-          <span className="text-sm text-slate-600">
-            {mutation.isSuccess ? "Présence mise à jour." : null}
-            {mutation.isError ? "Erreur lors de la mise à jour." : null}
-          </span>
+              {mutation.isPending ? "Mise à jour..." : "Mettre à jour"}
+            </button>
+            <span className="text-sm text-slate-600">
+              {mutation.isSuccess ? "Présence mise à jour." : null}
+              {mutation.isError ? "Erreur lors de la mise à jour." : null}
+            </span>
+          </div>
         </div>
       </Section>
     </div>

@@ -30,6 +30,7 @@ type AuthState = {
   ) => Promise<{ dashboard_path: string }>;
 
   signOut: () => void;
+  refreshUser: () => Promise<void>;
 };
 
 /**
@@ -99,6 +100,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(null);
     setRole(null);
     setUser(null);
+  };
+
+  /**
+   * Rafraîchit explicitement /me pour mettre à jour l'état global.
+   */
+  const refreshUser = async () => {
+    if (!token) {
+      setUser(null);
+      return;
+    }
+    const me = (await apiMe()) as UserMe;
+    setUser(me);
   };
 
   /**
@@ -215,8 +228,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       signIn,
       signOut,
+      refreshUser,
     }),
-    [token, role, user, loading]
+    [token, role, user, loading, signOut, signIn, refreshUser]
   );
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;

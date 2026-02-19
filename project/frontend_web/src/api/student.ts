@@ -48,6 +48,7 @@ export type UserOut = {
   role: Role;
   status: string; // UserStatusEnum (string)
   date_naissance: ISODate;
+  photo_url?: string | null;
 
   created_at: ISODateTime;
   updated_at: ISODateTime;
@@ -83,6 +84,7 @@ export type UserMini = {
   prenom: string;
   email: string;
   role: Role;
+  photo_url?: string | null;
 };
 
 export type SessionOut = {

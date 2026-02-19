@@ -25,6 +25,7 @@ from sqlalchemy import (
     Integer,
     Numeric,
     String,
+    Text,
     Time,
     UniqueConstraint,
 )
@@ -87,6 +88,7 @@ class User(Base):
     nom: Mapped[str] = mapped_column(String(100), nullable=False)
     prenom: Mapped[str] = mapped_column(String(100), nullable=False)
     email: Mapped[str] = mapped_column(String(150), unique=True, nullable=False, index=True)
+    photo_url: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     role: Mapped[RoleEnum] = mapped_column(sa.Enum(RoleEnum, name="role_enum"), nullable=False)
     status: Mapped[UserStatusEnum] = mapped_column(sa.Enum(UserStatusEnum, name="user_status_enum"), nullable=False, default=UserStatusEnum.PENDING)

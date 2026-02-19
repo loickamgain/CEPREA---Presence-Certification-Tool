@@ -48,7 +48,7 @@ export default function ProfessorSessionCodePage() {
   return (
     <div className="space-y-6">
       <Section title="Générer un code de session" description={`Session: ${sessionId}`}>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className="form-grid sm:grid-cols-3">
           <FormField label="Validité (minutes)">
             <input
               className="w-full"

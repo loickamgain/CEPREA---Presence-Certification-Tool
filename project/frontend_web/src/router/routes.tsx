@@ -1,11 +1,12 @@
 // src/router/routes.tsx
 import React from "react";
-import { createBrowserRouter, Navigate } from "react-router-dom";
+import { createBrowserRouter } from "react-router-dom";
 
 import Login from "../pages/Login";
+import Home from "../pages/public/Home";
 import { RequireAuth, RequireRole } from "../auth/guard";
 import { AppShell } from "../components/layout/AppShell";
-import { PATHS, assertPath } from "./paths";
+import { PATHS } from "./paths";
 
 // Common
 import ProfilePage from "../pages/common/Profile";
@@ -76,7 +77,9 @@ export const router = createBrowserRouter([
   // -------------------------
   // Public
   // -------------------------
+  { path: PATHS.public.home, element: <Home /> },
   { path: PATHS.public.login, element: <Login /> },
+  { path: PATHS.public.register, element: <Login /> },
   { path: PATHS.public.forbidden, element: <Forbidden /> },
 
   // -------------------------
@@ -445,17 +448,6 @@ export const router = createBrowserRouter([
         </RequireRole>
       </RequireAuth>
     ),
-  },
-
-  // -------------------------
-  // Redirect root -> login
-  // -------------------------
-  {
-    path: "/",
-    element: (() => {
-      assertPath(PATHS.public.login);
-      return <Navigate to={PATHS.public.login} replace />;
-    })(),
   },
 
   { path: "*", element: <NotFound /> },

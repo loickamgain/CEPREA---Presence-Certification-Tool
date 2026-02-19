@@ -94,9 +94,9 @@ export function Sidebar() {
   return (
     <aside className="sidebar">
       <div className="surface-card sidebar-brand">
-        <div className="text-xs uppercase tracking-wide text-slate-500">Projet</div>
-        <div className="text-lg font-semibold">CEPREA</div>
-        <div className="mt-2 text-xs text-slate-500">Suivi de présences</div>
+        <div className="text-xs uppercase tracking-wide text-slate-500">CEPREA</div>
+        <div className="text-lg font-semibold text-primary">Tableau de bord</div>
+        <div className="mt-2 text-xs text-slate-500">Certification des présences</div>
       </div>
 
       <div className="surface-card mt-4 p-3">

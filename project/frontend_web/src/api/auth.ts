@@ -23,9 +23,20 @@ export type MeResponse = {
   role: Role;
   status: string;
   date_naissance: string;
+  photo_url?: string | null;
   created_at: string;
   updated_at: string;
 };
+
+export type RegisterRequest = {
+  nom: string;
+  prenom: string;
+  date_naissance: string;
+  role: Role;
+  password: string;
+};
+
+export type RegisterResponse = MeResponse;
 
 /**
  * POST /api/auth/login
@@ -61,5 +72,31 @@ export async function me(): Promise<MeResponse> {
   console.assert(data && typeof data === "object", "[auth.me] réponse invalide");
   console.assert(typeof data.role === "string", "[auth.me] role manquant");
 
+  return data;
+}
+
+/**
+ * POST /api/auth/register
+ * Inscription (hors ADMIN).
+ */
+export async function register(payload: RegisterRequest): Promise<RegisterResponse> {
+  console.assert(payload && typeof payload === "object", "[auth.register] payload requis");
+  console.assert(payload.nom.trim().length > 0, "[auth.register] nom requis");
+  console.assert(payload.prenom.trim().length > 0, "[auth.register] prenom requis");
+  console.assert(payload.date_naissance, "[auth.register] date_naissance requise");
+  console.assert(payload.password.length >= 8, "[auth.register] mot de passe trop court");
+
+  const { data } = await http.post<RegisterResponse>("/auth/register", payload);
+  console.assert(typeof data.matricule === "string", "[auth.register] matricule manquant");
+  return data;
+}
+
+/**
+ * PATCH /api/auth/me/photo
+ * Mise à jour de la photo de profil.
+ */
+export async function updateMyPhoto(payload: { photo_url?: string | null }): Promise<MeResponse> {
+  console.assert(payload && typeof payload === "object", "[auth.updateMyPhoto] payload requis");
+  const { data } = await http.patch<MeResponse>("/auth/me/photo", payload);
   return data;
 }

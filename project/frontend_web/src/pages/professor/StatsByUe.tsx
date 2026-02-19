@@ -18,38 +18,40 @@ export default function ProfessorStatsByUePage() {
   return (
     <div className="space-y-6">
       <Section title="Statistiques par UE" description="Heures prévues vs suivies (présences PRESENT).">
-        <div className="mb-4 grid gap-4 sm:grid-cols-3">
-          <FormField label="Début (datetime)">
-            <input
-              type="datetime-local"
-              className="w-full"
-              value={start}
-              onChange={(e) => setStart(e.target.value)}
-            />
-          </FormField>
-          <FormField label="Fin (datetime)">
-            <input
-              type="datetime-local"
-              className="w-full"
-              value={end}
-              onChange={(e) => setEnd(e.target.value)}
-            />
-          </FormField>
-        </div>
+        <div className="form-stack">
+          <div className="form-grid sm:grid-cols-3">
+            <FormField label="Début (datetime)">
+              <input
+                type="datetime-local"
+                className="w-full"
+                value={start}
+                onChange={(e) => setStart(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Fin (datetime)">
+              <input
+                type="datetime-local"
+                className="w-full"
+                value={end}
+                onChange={(e) => setEnd(e.target.value)}
+              />
+            </FormField>
+          </div>
 
-        {isLoading ? <div>Chargement...</div> : null}
-        {error ? <div className="text-sm text-red-600">Erreur lors du chargement.</div> : null}
-        {data ? (
-          <DataTable
-            rows={data}
-            columns={[
-              { key: "ue_code", label: "UE" },
-              { key: "ue_nom", label: "Nom" },
-              { key: "heures_inscrites", label: "Heures prévues" },
-              { key: "heures_suivies", label: "Heures suivies" },
-            ]}
-          />
-        ) : null}
+          {isLoading ? <div>Chargement...</div> : null}
+          {error ? <div className="text-sm text-red-600">Erreur lors du chargement.</div> : null}
+          {data ? (
+            <DataTable
+              rows={data}
+              columns={[
+                { key: "ue_code", label: "UE" },
+                { key: "ue_nom", label: "Nom" },
+                { key: "heures_inscrites", label: "Heures prévues" },
+                { key: "heures_suivies", label: "Heures suivies" },
+              ]}
+            />
+          ) : null}
+        </div>
       </Section>
     </div>
   );
