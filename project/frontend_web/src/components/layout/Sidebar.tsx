@@ -13,11 +13,15 @@ export function Sidebar() {
   const { role } = useAuth();
   console.assert(!role || typeof role === "string", "[Sidebar] role invalide");
 
-  const common: NavItem[] = [{ to: PATHS.common.me, label: "Mon profil" }];
+  const common: NavItem[] = [{ to: PATHS.common.profile, label: "Mon profil" }];
 
   // Group navigation items by role for faster scanning.
   const byRole: Record<string, NavSection[]> = {
     ETUDIANT: [
+      {
+        title: "Tableau de bord",
+        items: [{ to: PATHS.student.root, label: "Vue d'ensemble" }],
+      },
       {
         title: "Suivi",
         items: [
@@ -40,6 +44,10 @@ export function Sidebar() {
     ],
     PROFESSEUR: [
       {
+        title: "Tableau de bord",
+        items: [{ to: PATHS.professor.root, label: "Vue d'ensemble" }],
+      },
+      {
         title: "Enseignement",
         items: [
           { to: PATHS.professor.sessions, label: "Mes sessions" },
@@ -58,6 +66,10 @@ export function Sidebar() {
       { title: "Compte", items: common },
     ],
     SECRETARIAT: [
+      {
+        title: "Tableau de bord",
+        items: [{ to: PATHS.secretariat.root, label: "Vue d'ensemble" }],
+      },
       {
         title: "Pilotage",
         items: [
@@ -79,9 +91,13 @@ export function Sidebar() {
     ],
     ADMIN: [
       {
+        title: "Tableau de bord",
+        items: [{ to: PATHS.admin.root, label: "Vue d'ensemble" }],
+      },
+      {
         title: "Administration",
         items: [
-          { to: PATHS.admin.overview, label: "Overview" },
+          { to: PATHS.admin.overview, label: "Statistiques" },
           { to: PATHS.admin.users, label: "Gestion utilisateurs" },
         ],
       },

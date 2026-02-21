@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { PATHS } from "../../router/paths";
 
 export default function NotFound404() {
   return (
@@ -11,7 +12,7 @@ export default function NotFound404() {
         </p>
 
         <div className="mt-4">
-          <Link className="rounded-xl border px-4 py-2 text-sm" to="/">
+          <Link className="rounded-xl border px-4 py-2 text-sm" to={PATHS.public.home}>
             Retour à l’accueil
           </Link>
         </div>

@@ -100,3 +100,11 @@ export async function updateMyPhoto(payload: { photo_url?: string | null }): Pro
   const { data } = await http.patch<MeResponse>("/auth/me/photo", payload);
   return data;
 }
+
+/**
+ * POST /api/auth/logout
+ * Le backend valide le token, puis le front supprime la session locale.
+ */
+export async function logout(): Promise<void> {
+  await http.post("/auth/logout");
+}

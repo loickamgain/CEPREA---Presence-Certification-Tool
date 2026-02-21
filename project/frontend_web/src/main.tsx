@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { AuthProvider } from "./auth/AuthProvider";
 import { router } from "./router/routes";
-import "./styles/index.css";
+import "./index.css";
 
 const queryClient = new QueryClient({
   defaultOptions: {

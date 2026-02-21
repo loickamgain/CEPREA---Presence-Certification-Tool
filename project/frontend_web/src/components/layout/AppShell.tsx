@@ -12,7 +12,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Sidebar />
         <div className="app-main">
           <Topbar />
-          <main className="app-content">{children}</main>
+          <main className="app-content">
+            <div className="surface-card page-panel fade-up">{children}</div>
+          </main>
         </div>
       </div>
     </div>

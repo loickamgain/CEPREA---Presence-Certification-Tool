@@ -1,15 +1,22 @@
 // src/router/routes.tsx
 import React from "react";
-import { createBrowserRouter } from "react-router-dom";
+import { Navigate, createBrowserRouter } from "react-router-dom";
 
 import Login from "../pages/Login";
 import Home from "../pages/public/Home";
+import NotFound404 from "../pages/system/NotFound404";
+import Forbidden403 from "../pages/system/Forbidden403";
 import { RequireAuth, RequireRole } from "../auth/guard";
-import { AppShell } from "../components/layout/AppShell";
+import { AppShellLayout } from "../layout/AppShellLayout";
 import { PATHS } from "./paths";
 
 // Common
-import ProfilePage from "../pages/common/Profile";
+import ProfilePage from "../pages/ProfilePage";
+
+// Dashboards
+import StudentDashboardPage from "../pages/student/Dashboard";
+import ProfessorDashboardPage from "../pages/professor/Dashboard";
+import SecretariatDashboardPage from "../pages/secretariat/Dashboard";
 
 // Student pages
 import StudentUesAvailablePage from "../pages/student/UesAvailable";
@@ -53,57 +60,42 @@ import AdminUsersPage from "../pages/admin/Users";
 import AdminUserDetailPage from "../pages/admin/UserDetail";
 import AdminUserEditPage from "../pages/admin/UserEdit";
 
-/**
- * Petites pages publiques
- */
-function Forbidden() {
-  return <div className="p-6">Accès refusé.</div>;
-}
-function NotFound() {
-  return <div className="p-6">Page introuvable.</div>;
-}
-
-/**
- * Helper: wrap proprement dans AppShell
- */
 function shell(content: React.ReactNode) {
-  return <AppShell>{content}</AppShell>;
+  return <AppShellLayout>{content}</AppShellLayout>;
 }
 
-/**
- * Définition des routes FRONT (React Router).
- */
 export const router = createBrowserRouter([
-  // -------------------------
-  // Public
-  // -------------------------
   { path: PATHS.public.home, element: <Home /> },
   { path: PATHS.public.login, element: <Login /> },
   { path: PATHS.public.register, element: <Login /> },
-  { path: PATHS.public.forbidden, element: <Forbidden /> },
+  { path: PATHS.public.forbidden, element: <Forbidden403 /> },
 
-  // -------------------------
-  // Common (auth required)
-  // -------------------------
   {
-    path: PATHS.common.me,
+    path: PATHS.common.profile,
     element: (
       <RequireAuth>
         {shell(<ProfilePage />)}
       </RequireAuth>
     ),
   },
+  { path: PATHS.common.me, element: <Navigate to={PATHS.common.profile} replace /> },
 
   // -------------------------
   // STUDENT
   // -------------------------
   {
+    path: PATHS.student.root,
+    element: (
+      <RequireAuth>
+        <RequireRole allowed={["ETUDIANT"]}>{shell(<StudentDashboardPage />)}</RequireRole>
+      </RequireAuth>
+    ),
+  },
+  {
     path: PATHS.student.uesAvailable,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["ETUDIANT"]}>
-          {shell(<StudentUesAvailablePage />)}
-        </RequireRole>
+        <RequireRole allowed={["ETUDIANT"]}>{shell(<StudentUesAvailablePage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -111,9 +103,7 @@ export const router = createBrowserRouter([
     path: PATHS.student.uesMy,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["ETUDIANT"]}>
-          {shell(<StudentUesMyPage />)}
-        </RequireRole>
+        <RequireRole allowed={["ETUDIANT"]}>{shell(<StudentUesMyPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -121,9 +111,7 @@ export const router = createBrowserRouter([
     path: PATHS.student.uesEnroll,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["ETUDIANT"]}>
-          {shell(<StudentUeEnrollPage />)}
-        </RequireRole>
+        <RequireRole allowed={["ETUDIANT"]}>{shell(<StudentUeEnrollPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -131,9 +119,7 @@ export const router = createBrowserRouter([
     path: PATHS.student.sessions,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["ETUDIANT"]}>
-          {shell(<StudentSessionsPage />)}
-        </RequireRole>
+        <RequireRole allowed={["ETUDIANT"]}>{shell(<StudentSessionsPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -141,9 +127,7 @@ export const router = createBrowserRouter([
     path: PATHS.student.presences,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["ETUDIANT"]}>
-          {shell(<StudentPresencesPage />)}
-        </RequireRole>
+        <RequireRole allowed={["ETUDIANT"]}>{shell(<StudentPresencesPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -151,9 +135,7 @@ export const router = createBrowserRouter([
     path: PATHS.student.checkin,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["ETUDIANT"]}>
-          {shell(<StudentCheckinPage />)}
-        </RequireRole>
+        <RequireRole allowed={["ETUDIANT"]}>{shell(<StudentCheckinPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -161,9 +143,7 @@ export const router = createBrowserRouter([
     path: PATHS.student.justifications,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["ETUDIANT"]}>
-          {shell(<StudentJustificationsPage />)}
-        </RequireRole>
+        <RequireRole allowed={["ETUDIANT"]}>{shell(<StudentJustificationsPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -171,9 +151,7 @@ export const router = createBrowserRouter([
     path: PATHS.student.statsByUe,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["ETUDIANT"]}>
-          {shell(<StudentStatsByUePage />)}
-        </RequireRole>
+        <RequireRole allowed={["ETUDIANT"]}>{shell(<StudentStatsByUePage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -182,12 +160,18 @@ export const router = createBrowserRouter([
   // PROFESSOR
   // -------------------------
   {
+    path: PATHS.professor.root,
+    element: (
+      <RequireAuth>
+        <RequireRole allowed={["PROFESSEUR"]}>{shell(<ProfessorDashboardPage />)}</RequireRole>
+      </RequireAuth>
+    ),
+  },
+  {
     path: PATHS.professor.ues,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["PROFESSEUR"]}>
-          {shell(<ProfessorUesPage />)}
-        </RequireRole>
+        <RequireRole allowed={["PROFESSEUR"]}>{shell(<ProfessorUesPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -195,9 +179,7 @@ export const router = createBrowserRouter([
     path: PATHS.professor.uesEnroll,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["PROFESSEUR"]}>
-          {shell(<ProfessorUeEnrollPage />)}
-        </RequireRole>
+        <RequireRole allowed={["PROFESSEUR"]}>{shell(<ProfessorUeEnrollPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -205,9 +187,7 @@ export const router = createBrowserRouter([
     path: PATHS.professor.sessions,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["PROFESSEUR"]}>
-          {shell(<ProfessorSessionsPage />)}
-        </RequireRole>
+        <RequireRole allowed={["PROFESSEUR"]}>{shell(<ProfessorSessionsPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -215,9 +195,7 @@ export const router = createBrowserRouter([
     path: PATHS.professor.sessionCode,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["PROFESSEUR"]}>
-          {shell(<ProfessorSessionCodePage />)}
-        </RequireRole>
+        <RequireRole allowed={["PROFESSEUR"]}>{shell(<ProfessorSessionCodePage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -225,9 +203,7 @@ export const router = createBrowserRouter([
     path: PATHS.professor.sessionPresences,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["PROFESSEUR"]}>
-          {shell(<ProfessorSessionPresencesPage />)}
-        </RequireRole>
+        <RequireRole allowed={["PROFESSEUR"]}>{shell(<ProfessorSessionPresencesPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -235,9 +211,7 @@ export const router = createBrowserRouter([
     path: PATHS.professor.presencesManual,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["PROFESSEUR"]}>
-          {shell(<ProfessorManualPresencePage />)}
-        </RequireRole>
+        <RequireRole allowed={["PROFESSEUR"]}>{shell(<ProfessorManualPresencePage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -245,9 +219,7 @@ export const router = createBrowserRouter([
     path: PATHS.professor.presenceUpdate,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["PROFESSEUR"]}>
-          {shell(<ProfessorPresenceUpdatePage />)}
-        </RequireRole>
+        <RequireRole allowed={["PROFESSEUR"]}>{shell(<ProfessorPresenceUpdatePage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -255,9 +227,7 @@ export const router = createBrowserRouter([
     path: PATHS.professor.justifications,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["PROFESSEUR"]}>
-          {shell(<ProfessorJustificationsPage />)}
-        </RequireRole>
+        <RequireRole allowed={["PROFESSEUR"]}>{shell(<ProfessorJustificationsPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -265,9 +235,7 @@ export const router = createBrowserRouter([
     path: PATHS.professor.statsByUe,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["PROFESSEUR"]}>
-          {shell(<ProfessorStatsByUePage />)}
-        </RequireRole>
+        <RequireRole allowed={["PROFESSEUR"]}>{shell(<ProfessorStatsByUePage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -276,12 +244,18 @@ export const router = createBrowserRouter([
   // SECRETARIAT
   // -------------------------
   {
+    path: PATHS.secretariat.root,
+    element: (
+      <RequireAuth>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatDashboardPage />)}</RequireRole>
+      </RequireAuth>
+    ),
+  },
+  {
     path: PATHS.secretariat.ues,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>
-          {shell(<SecretariatUesPage />)}
-        </RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatUesPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -289,9 +263,7 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.ueDetail,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>
-          {shell(<SecretariatUeDetailPage />)}
-        </RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatUeDetailPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -299,9 +271,7 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.studentUes,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>
-          {shell(<SecretariatStudentUesPage />)}
-        </RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatStudentUesPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -309,9 +279,7 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.teacherUes,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>
-          {shell(<SecretariatTeacherUesPage />)}
-        </RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatTeacherUesPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -319,9 +287,7 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.sessions,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>
-          {shell(<SecretariatSessionsPage />)}
-        </RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatSessionsPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -329,9 +295,7 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.sessionDetail,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>
-          {shell(<SecretariatSessionDetailPage />)}
-        </RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatSessionDetailPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -339,9 +303,7 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.presences,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>
-          {shell(<SecretariatPresencesPage />)}
-        </RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatPresencesPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -349,9 +311,7 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.reportsGlobal,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>
-          {shell(<SecretariatReportsGlobalPage />)}
-        </RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatReportsGlobalPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -359,9 +319,7 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.reportsGlobalByUe,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>
-          {shell(<SecretariatReportsGlobalByUePage />)}
-        </RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatReportsGlobalByUePage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -369,9 +327,7 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.reportsGlobalByBloc,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>
-          {shell(<SecretariatReportsGlobalByBlocPage />)}
-        </RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatReportsGlobalByBlocPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -379,9 +335,7 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.reportsGlobalExportCsv,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>
-          {shell(<SecretariatReportsGlobalExportCsvPage />)}
-        </RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatReportsGlobalExportCsvPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -389,9 +343,7 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.reportsStudent,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>
-          {shell(<SecretariatReportsStudentPage />)}
-        </RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatReportsStudentPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -399,9 +351,7 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.reportsStudentByUe,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>
-          {shell(<SecretariatReportsStudentByUePage />)}
-        </RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatReportsStudentByUePage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -410,12 +360,20 @@ export const router = createBrowserRouter([
   // ADMIN
   // -------------------------
   {
-    path: PATHS.admin.overview,
+    path: PATHS.admin.root,
     element: (
       <RequireAuth>
         <RequireRole allowed={["ADMIN"]}>
-          {shell(<AdminOverviewPage />)}
+          <Navigate to={PATHS.admin.overview} replace />
         </RequireRole>
+      </RequireAuth>
+    ),
+  },
+  {
+    path: PATHS.admin.overview,
+    element: (
+      <RequireAuth>
+        <RequireRole allowed={["ADMIN"]}>{shell(<AdminOverviewPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -423,9 +381,7 @@ export const router = createBrowserRouter([
     path: PATHS.admin.users,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["ADMIN"]}>
-          {shell(<AdminUsersPage />)}
-        </RequireRole>
+        <RequireRole allowed={["ADMIN"]}>{shell(<AdminUsersPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -433,9 +389,7 @@ export const router = createBrowserRouter([
     path: PATHS.admin.userDetail,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["ADMIN"]}>
-          {shell(<AdminUserDetailPage />)}
-        </RequireRole>
+        <RequireRole allowed={["ADMIN"]}>{shell(<AdminUserDetailPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
@@ -443,12 +397,10 @@ export const router = createBrowserRouter([
     path: PATHS.admin.userEdit,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["ADMIN"]}>
-          {shell(<AdminUserEditPage />)}
-        </RequireRole>
+        <RequireRole allowed={["ADMIN"]}>{shell(<AdminUserEditPage />)}</RequireRole>
       </RequireAuth>
     ),
   },
 
-  { path: "*", element: <NotFound /> },
+  { path: "*", element: <NotFound404 /> },
 ]);

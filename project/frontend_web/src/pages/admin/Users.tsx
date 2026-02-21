@@ -1,13 +1,20 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { UserPlus, Users, UserX } from "lucide-react";
 import { adminCreateUser, adminListUsers } from "../../api/admin";
 import { Role } from "../../api/auth";
 import { PATHS } from "../../router/paths";
-import { Section } from "../../components/ui/Section";
-import { DataTable } from "../../components/ui/DataTable";
-import { FormField } from "../../components/ui/FormField";
 import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { DataTable } from "../../components/ui/DataTable";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { FormField } from "../../components/ui/FormField";
+import { Input } from "../../components/ui/Input";
+import { Modal } from "../../components/ui/Modal";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Select } from "../../components/ui/Select";
+import { Section } from "../../components/ui/Section";
 
 const ROLES: Role[] = ["ETUDIANT", "PROFESSEUR", "SECRETARIAT", "ADMIN"];
 const STATUSES = ["PENDING", "ACTIVE", "REFUSED", "SUSPENDED"];
@@ -22,6 +29,7 @@ export default function AdminUsersPage() {
   const [role, setRole] = useState<Role | "">("");
   const [status, setStatus] = useState("");
   const [search, setSearch] = useState("");
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["admin", "users", role, status, search],
@@ -46,12 +54,23 @@ export default function AdminUsersPage() {
   const [email, setEmail] = useState("");
   const [matricule, setMatricule] = useState("");
 
+  useEffect(() => {
+    if (createMutation.isSuccess) {
+      setNom("");
+      setPrenom("");
+      setDateNaissance("");
+      setNewRole("ETUDIANT");
+      setPassword("");
+      setEmail("");
+      setMatricule("");
+    }
+  }, [createMutation.isSuccess]);
+
   const handleCreate = () => {
     console.assert(nom.trim().length > 0, "[AdminUsers] nom requis");
     console.assert(prenom.trim().length > 0, "[AdminUsers] prenom requis");
     console.assert(password.length > 0, "[AdminUsers] mot de passe requis");
 
-    // Keep the payload aligned with backend expectations.
     createMutation.mutate({
       nom,
       prenom,
@@ -63,133 +82,194 @@ export default function AdminUsersPage() {
     });
   };
 
-  return (
-    <div className="space-y-6">
-      <Section title="Utilisateurs" description="Liste, recherche et création d'utilisateurs.">
-        <div className="form-stack">
-          <div className="form-grid sm:grid-cols-3">
-            <FormField label="Rôle">
-              <select
-                className="w-full"
-                value={role}
-                onChange={(e) => setRole(e.target.value as Role | "")}
-              >
-                <option value="">Tous</option>
-                {ROLES.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-            <FormField label="Statut">
-              <select className="w-full" value={status} onChange={(e) => setStatus(e.target.value)}>
-                <option value="">Tous</option>
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-            <FormField label="Recherche">
-              <input className="w-full" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="matricule, nom, email..." />
-            </FormField>
-          </div>
+  const closeCreateModal = () => {
+    setIsCreateOpen(false);
+    createMutation.reset();
+  };
 
-          {isLoading ? <div>Chargement...</div> : null}
-          {error ? <div className="text-sm text-red-600">Erreur lors du chargement.</div> : null}
-          {data ? (
-            <DataTable
-              rows={data}
-              columns={[
-                { key: "matricule", label: "Matricule" },
-                { key: "nom", label: "Nom" },
-                { key: "prenom", label: "Prénom" },
-                {
-                  key: "role",
-                  label: "Rôle",
-                  render: (row) => <Badge variant="neutral">{row.role}</Badge>,
-                },
-                {
-                  key: "status",
-                  label: "Statut",
-                  render: (row) => (
-                    <Badge variant={STATUS_VARIANT[row.status] ?? "neutral"}>{row.status}</Badge>
-                  ),
-                },
-                {
-                  key: "actions",
-                  label: "Actions",
-                  render: (row) => (
-                    <div className="flex gap-2">
-                      <Link
-                        className="btn btn-secondary btn-xs"
-                        to={PATHS.admin.userDetail.replace(":matricule", row.matricule)}
-                      >
-                        Détail
-                      </Link>
-                      <Link
-                        className="btn btn-secondary btn-xs"
-                        to={PATHS.admin.userEdit.replace(":matricule", row.matricule)}
-                      >
-                        Modifier
-                      </Link>
-                    </div>
-                  ),
-                },
-              ]}
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        kicker="CEPREA - Administration"
+        title="Gestion des utilisateurs"
+        subtitle="Filtrer, consulter et créer de nouveaux comptes administratifs."
+        actions={(
+          <Button variant="primary" onClick={() => setIsCreateOpen(true)}>
+            <UserPlus size={16} />
+            Créer un utilisateur
+          </Button>
+        )}
+      />
+
+      <Section title="Filtres" description="Affinez la recherche par rôle, statut ou identifiant.">
+        <div className="form-grid sm:grid-cols-3">
+          <FormField label="Rôle">
+            <Select value={role} onChange={(event) => setRole(event.target.value as Role | "")}
+            >
+              <option value="">Tous</option>
+              {ROLES.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label="Statut">
+            <Select value={status} onChange={(event) => setStatus(event.target.value)}>
+              <option value="">Tous</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+          <FormField label="Recherche">
+            <Input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="matricule, nom, email..."
             />
-          ) : null}
+          </FormField>
         </div>
       </Section>
 
-      <Section title="Créer un utilisateur">
+      <Section
+        title="Liste des utilisateurs"
+        description="Matricule, rôle, statut et actions rapides."
+        actions={(
+          <div className="flex items-center gap-2 text-sm text-slate-500">
+            <Users size={16} />
+            {data ? `${data.length} résultat(s)` : "--"}
+          </div>
+        )}
+      >
+        {isLoading ? <div className="text-sm text-slate-500">Chargement...</div> : null}
+        {error ? <div className="text-sm text-red-600">Erreur lors du chargement.</div> : null}
+        {data && data.length > 0 ? (
+          <DataTable
+            rows={data}
+            columns={[
+              { key: "matricule", label: "Matricule" },
+              {
+                key: "nom",
+                label: "Nom",
+                render: (row) => `${row.nom} ${row.prenom}`,
+              },
+              { key: "email", label: "Email" },
+              {
+                key: "role",
+                label: "Rôle",
+                render: (row) => <Badge variant="neutral">{row.role}</Badge>,
+              },
+              {
+                key: "status",
+                label: "Statut",
+                render: (row) => (
+                  <Badge variant={STATUS_VARIANT[row.status] ?? "neutral"}>{row.status}</Badge>
+                ),
+              },
+              {
+                key: "actions",
+                label: "Actions",
+                render: (row) => (
+                  <div className="flex flex-wrap gap-2">
+                    <Link
+                      className="btn btn-secondary btn-xs"
+                      to={PATHS.admin.userDetail.replace(":matricule", row.matricule)}
+                    >
+                      Détail
+                    </Link>
+                    <Link
+                      className="btn btn-secondary btn-xs"
+                      to={PATHS.admin.userEdit.replace(":matricule", row.matricule)}
+                    >
+                      Modifier
+                    </Link>
+                  </div>
+                ),
+              },
+            ]}
+            empty="Aucun utilisateur ne correspond aux filtres."
+          />
+        ) : null}
+
+        {data && data.length === 0 && !isLoading ? (
+          <EmptyState
+            title="Aucun utilisateur"
+            description="Aucun compte ne correspond aux filtres actuels."
+            icon={<UserX size={22} />}
+            action={(
+              <Button variant="primary" onClick={() => setIsCreateOpen(true)}>
+                Créer un utilisateur
+              </Button>
+            )}
+          />
+        ) : null}
+      </Section>
+
+      <Modal
+        open={isCreateOpen}
+        title="Créer un utilisateur"
+        description="Renseignez les informations essentielles pour créer un compte."
+        onClose={closeCreateModal}
+        actions={(
+          <>
+            <Button variant="secondary" type="button" onClick={closeCreateModal}>
+              Fermer
+            </Button>
+            <Button variant="primary" type="button" onClick={handleCreate} disabled={createMutation.isPending}>
+              {createMutation.isPending ? "Création..." : "Créer"}
+            </Button>
+          </>
+        )}
+      >
         <div className="form-stack">
-          <div className="form-grid sm:grid-cols-3">
+          <div className="form-grid sm:grid-cols-2">
             <FormField label="Nom">
-              <input className="w-full" value={nom} onChange={(e) => setNom(e.target.value)} />
+              <Input value={nom} onChange={(event) => setNom(event.target.value)} />
             </FormField>
             <FormField label="Prénom">
-              <input className="w-full" value={prenom} onChange={(e) => setPrenom(e.target.value)} />
+              <Input value={prenom} onChange={(event) => setPrenom(event.target.value)} />
             </FormField>
-            <FormField label="Date naissance">
-              <input type="date" className="w-full" value={dateNaissance} onChange={(e) => setDateNaissance(e.target.value)} />
+            <FormField label="Date de naissance">
+              <Input
+                type="date"
+                value={dateNaissance}
+                onChange={(event) => setDateNaissance(event.target.value)}
+              />
             </FormField>
             <FormField label="Rôle">
-              <select className="w-full" value={newRole} onChange={(e) => setNewRole(e.target.value as Role)}>
+              <Select value={newRole} onChange={(event) => setNewRole(event.target.value as Role)}>
                 {ROLES.map((r) => (
                   <option key={r} value={r}>
                     {r}
                   </option>
                 ))}
-              </select>
+              </Select>
             </FormField>
             <FormField label="Mot de passe">
-              <input type="password" className="w-full" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
             </FormField>
-            <FormField label="Email (ADMIN uniquement)">
-              <input className="w-full" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <FormField label="Email (optionnel)">
+              <Input value={email} onChange={(event) => setEmail(event.target.value)} />
             </FormField>
-            <FormField label="Matricule (ADMIN uniquement)">
-              <input className="w-full" value={matricule} onChange={(e) => setMatricule(e.target.value)} />
+            <FormField label="Matricule (optionnel)">
+              <Input value={matricule} onChange={(event) => setMatricule(event.target.value)} />
             </FormField>
           </div>
-          <div className="form-actions">
-            <button
-              className="btn btn-primary"
-              onClick={handleCreate}
-              disabled={createMutation.isPending}
-            >
-              {createMutation.isPending ? "Création..." : "Créer"}
-            </button>
-            <span className="text-sm text-slate-600">
-              {createMutation.isSuccess ? "Utilisateur créé." : null}
-              {createMutation.isError ? "Erreur lors de la création." : null}
-            </span>
-          </div>
+          {createMutation.isError ? (
+            <div className="text-sm text-red-600">Erreur lors de la création.</div>
+          ) : null}
+          {createMutation.isSuccess ? (
+            <div className="text-sm text-emerald-600">Utilisateur créé.</div>
+          ) : null}
         </div>
-      </Section>
+      </Modal>
     </div>
   );
 }

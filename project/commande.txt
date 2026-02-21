@@ -41,7 +41,7 @@ Les logs de tous les services s’affichent dans le terminal.
 5.2.2. Lancements suivants (sans rebuild)
 
 Si aucun Dockerfile n’a été modifié :
-docker compose up
+    docker compose up
 
 5.2.3. Lancer en arrière-plan (mode détaché)
 docker compose up -d

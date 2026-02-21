@@ -16,6 +16,7 @@ export const PATHS = {
   },
 
   common: {
+    profile: "/profil",
     me: "/me",
   },
 

@@ -1,5 +1,6 @@
 import React from "react";
 import { Link } from "react-router-dom";
+import { PATHS } from "../../router/paths";
 
 export default function Forbidden403() {
   return (
@@ -11,10 +12,10 @@ export default function Forbidden403() {
         </p>
 
         <div className="mt-4 flex gap-2">
-          <Link className="rounded-xl border px-4 py-2 text-sm" to="/">
+          <Link className="rounded-xl border px-4 py-2 text-sm" to={PATHS.public.home}>
             Retour à l’accueil
           </Link>
-          <Link className="rounded-xl border px-4 py-2 text-sm" to="/me">
+          <Link className="rounded-xl border px-4 py-2 text-sm" to={PATHS.common.profile}>
             Voir mon profil
           </Link>
         </div>

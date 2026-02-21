@@ -9,9 +9,13 @@ import {
   adminSuspendUser,
   adminUpdateUser,
 } from "../../api/admin";
-import { Section } from "../../components/ui/Section";
-import { FormField } from "../../components/ui/FormField";
 import { Badge } from "../../components/ui/Badge";
+import { Button } from "../../components/ui/Button";
+import { FormField } from "../../components/ui/FormField";
+import { Input } from "../../components/ui/Input";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { Select } from "../../components/ui/Select";
+import { Section } from "../../components/ui/Section";
 
 const STATUSES = ["PENDING", "ACTIVE", "REFUSED", "SUSPENDED"];
 
@@ -55,7 +59,6 @@ export default function AdminUserEditPage() {
   const handleUpdate = () => {
     console.assert(typeof matricule === "string", "[AdminUserEdit] matricule requis");
 
-    // Keep optional fields undefined when not provided.
     updateMutation.mutate({
       nom: nom || undefined,
       prenom: prenom || undefined,
@@ -65,80 +68,101 @@ export default function AdminUserEditPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <Section title="Modifier utilisateur" description={`Matricule: ${matricule}`}>
-        {isLoading ? <div>Chargement...</div> : null}
+    <div className="space-y-8">
+      <PageHeader
+        kicker="CEPREA - Administration"
+        title="Modifier utilisateur"
+        subtitle={`Matricule : ${matricule}`}
+      />
+
+      <Section title="Informations actuelles" description="Résumé du profil avant modification.">
+        {isLoading ? <div className="text-sm text-slate-500">Chargement...</div> : null}
         {error ? <div className="text-sm text-red-600">Erreur lors du chargement.</div> : null}
         {data ? (
-          <div className="text-sm text-slate-700">
-            <div>Nom: {data.nom}</div>
-            <div>Prénom: {data.prenom}</div>
-            <div className="flex items-center gap-2">
-              <span>Statut:</span>
-              <Badge variant="neutral">{data.status}</Badge>
+          <div className="grid gap-4 sm:grid-cols-2 text-sm">
+            <div>
+              <div className="text-xs text-slate-500">Nom</div>
+              <div className="font-semibold">{data.nom}</div>
+            </div>
+            <div>
+              <div className="text-xs text-slate-500">Prénom</div>
+              <div className="font-semibold">{data.prenom}</div>
+            </div>
+            <div>
+              <div className="text-xs text-slate-500">Email</div>
+              <div className="font-semibold">{data.email}</div>
+            </div>
+            <div>
+              <div className="text-xs text-slate-500">Statut</div>
+              <div className="font-semibold">
+                <Badge variant="neutral">{data.status}</Badge>
+              </div>
             </div>
           </div>
         ) : null}
       </Section>
 
-      <Section title="Mise à jour">
+      <Section title="Mise à jour" description="Modifiez uniquement les champs nécessaires.">
         <div className="form-stack">
           <div className="form-grid sm:grid-cols-2">
             <FormField label="Nom">
-              <input
-                className="w-full"
+              <Input
                 value={nom}
-                onChange={(e) => setNom(e.target.value)}
+                onChange={(event) => setNom(event.target.value)}
                 placeholder={data?.nom}
               />
             </FormField>
             <FormField label="Prénom">
-              <input
-                className="w-full"
+              <Input
                 value={prenom}
-                onChange={(e) => setPrenom(e.target.value)}
+                onChange={(event) => setPrenom(event.target.value)}
                 placeholder={data?.prenom}
               />
             </FormField>
             <FormField label="Statut">
-              <select className="w-full" value={status} onChange={(e) => setStatus(e.target.value)}>
+              <Select value={status} onChange={(event) => setStatus(event.target.value)}>
                 <option value="">(inchangé)</option>
                 {STATUSES.map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>
                 ))}
-              </select>
+              </Select>
             </FormField>
             <FormField label="Nouveau mot de passe">
-              <input type="password" className="w-full" value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+              />
             </FormField>
           </div>
           <div className="form-actions">
-            <button
-              className="btn btn-primary"
-              onClick={handleUpdate}
-              disabled={updateMutation.isPending}
-            >
+            <Button variant="primary" onClick={handleUpdate} disabled={updateMutation.isPending}>
               {updateMutation.isPending ? "Mise à jour..." : "Mettre à jour"}
-            </button>
-            <button className="btn btn-secondary btn-xs" onClick={() => activateMutation.mutate()}>
-              Activer
-            </button>
-            <button className="btn btn-secondary btn-xs" onClick={() => suspendMutation.mutate()}>
-              Suspendre
-            </button>
-            <button className="btn btn-secondary btn-xs" onClick={() => refuseMutation.mutate()}>
-              Refuser
-            </button>
-            <button className="btn btn-danger btn-xs" onClick={() => deleteMutation.mutate()}>
-              Supprimer
-            </button>
+            </Button>
             <span className="text-sm text-slate-600">
               {updateMutation.isSuccess ? "Utilisateur mis à jour." : null}
               {updateMutation.isError ? "Erreur lors de la mise à jour." : null}
             </span>
           </div>
+        </div>
+      </Section>
+
+      <Section title="Actions rapides" description="Changer l'état du compte ou supprimer définitivement.">
+        <div className="flex flex-wrap gap-3">
+          <Button variant="secondary" size="sm" onClick={() => activateMutation.mutate()}>
+            Activer
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => suspendMutation.mutate()}>
+            Suspendre
+          </Button>
+          <Button variant="secondary" size="sm" onClick={() => refuseMutation.mutate()}>
+            Refuser
+          </Button>
+          <Button variant="danger" size="sm" onClick={() => deleteMutation.mutate()}>
+            Supprimer
+          </Button>
         </div>
       </Section>
     </div>
