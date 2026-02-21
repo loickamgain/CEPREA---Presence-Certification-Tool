@@ -186,38 +186,51 @@ textarea:disabled {
    7.1) Utilitaires formulaires
    Espacements cohérents et réutilisables
    ============================================================ */
-@layer components {
-  .form-stack {
-    @apply space-y-6;
-  }
+.form-stack > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1.5rem;
+}
 
-  .form-grid {
-    @apply grid gap-6;
-  }
+.form-grid {
+  display: grid;
+  gap: 1.5rem;
+}
 
-  .form-field {
-    @apply space-y-2 mb-0;
-  }
+.form-field {
+  margin-bottom: 0;
+}
 
-  .form-label {
-    @apply text-sm font-semibold text-slate-700;
-  }
+.form-field > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.5rem;
+}
 
-  .form-input {
-    @apply w-full;
-  }
+.form-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #334155;
+}
 
-  .form-hint {
-    @apply text-sm text-slate-500;
-  }
+.form-input {
+  width: 100%;
+}
 
-  .form-actions {
-    @apply flex flex-wrap items-center gap-3;
-  }
+.form-hint {
+  font-size: 0.875rem;
+  color: #64748b;
+}
 
-  .auth-header {
-    @apply text-center space-y-2;
-  }
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.auth-header {
+  text-align: center;
+}
+
+.auth-header > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.5rem;
 }
 
 /* ============================================================

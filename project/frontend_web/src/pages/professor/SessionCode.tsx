@@ -39,7 +39,7 @@ export default function ProfessorSessionCodePage() {
   };
 
   const handleRevoke = () => {
-    console.assert(current?.session_code?.id, "[ProfessorSessionCode] session_code.id requis");
+    console.assert(Boolean(current?.session_code?.id), "[ProfessorSessionCode] session_code.id requis");
     if (current?.session_code?.id) {
       revokeMutation.mutate(current.session_code.id);
     }

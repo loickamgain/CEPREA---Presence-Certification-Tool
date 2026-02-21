@@ -334,6 +334,22 @@ class JustificationDocumentOut(JustificationDocumentBase):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ProfessorJustificationOut(BaseModel):
+    id: str
+    presence_id: str
+    justif_type: JustifTypeEnum
+    fichier_ref: str
+    intitule: str
+    date_depot: datetime
+
+    presence_status: PresenceStatusEnum
+    student_matricule: str
+    session_id: str
+    ue_code: str
+    session_jour: date
+    session_start_time: time
+    session_end_time: time
+
 
 # =====================================================
 # REPORTS

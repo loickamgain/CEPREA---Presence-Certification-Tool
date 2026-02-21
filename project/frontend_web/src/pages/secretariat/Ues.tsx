@@ -72,7 +72,7 @@ export default function SecretariatUesPage() {
                     <button
                       className="btn btn-danger btn-xs"
                       onClick={() => {
-                        console.assert(row.code, "[SecretariatUes] code requis");
+                        console.assert(Boolean(row.code), "[SecretariatUes] code requis");
                         deleteMutation.mutate(row.code);
                       }}
                     >

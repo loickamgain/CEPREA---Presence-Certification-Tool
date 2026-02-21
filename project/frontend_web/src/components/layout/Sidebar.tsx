@@ -25,18 +25,17 @@ export function Sidebar() {
       {
         title: "Suivi",
         items: [
+          { to: PATHS.student.checkin, label: "Check-in" },
           { to: PATHS.student.sessions, label: "Mes sessions" },
           { to: PATHS.student.presences, label: "Mes présences" },
-          { to: PATHS.student.checkin, label: "Check-in" },
+          { to: PATHS.student.justifications, label: "Mes absences" },
         ],
       },
       {
         title: "Unités d'enseignement",
         items: [
-          { to: PATHS.student.uesAvailable, label: "UE disponibles" },
+          { to: PATHS.student.uesAvailable, label: "Les UE" },
           { to: PATHS.student.uesMy, label: "Mes UE" },
-          { to: PATHS.student.uesEnroll, label: "Inscription UE" },
-          { to: PATHS.student.justifications, label: "Justificatifs" },
           { to: PATHS.student.statsByUe, label: "Stats par UE" },
         ],
       },
@@ -51,15 +50,15 @@ export function Sidebar() {
         title: "Enseignement",
         items: [
           { to: PATHS.professor.sessions, label: "Mes sessions" },
+          { to: PATHS.professor.uesEnroll, label: "Les UE" },
           { to: PATHS.professor.ues, label: "Mes UE" },
-          { to: PATHS.professor.uesEnroll, label: "Associer UE" },
         ],
       },
       {
         title: "Présences",
         items: [
           { to: PATHS.professor.presencesManual, label: "Présence manuelle" },
-          { to: PATHS.professor.justifications, label: "Justificatifs" },
+          { to: PATHS.professor.justifications, label: "Absences justifiées" },
           { to: PATHS.professor.statsByUe, label: "Stats par UE" },
         ],
       },

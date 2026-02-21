@@ -142,12 +142,12 @@ async def list_available_ues(
     return ues
 
 
-@router.get("/ues/my", response_model=List[StudentUEOut], tags=["student"])
+@router.get("/ues/my", response_model=List[UEOut], tags=["student"])
 async def list_my_ues(
     current_student: User = Depends(require_student),
     db: Session = Depends(get_db),
 ):
-    """Liste les UEs auxquelles l'étudiant est inscrit."""
+    """Liste les UEs auxquelles l'étudiant est inscrit (avec intitulé)."""
     assert current_student.role == RoleEnum.ETUDIANT
 
     links = (
@@ -155,7 +155,17 @@ async def list_my_ues(
         .filter(StudentUE.user_matricule == current_student.matricule)
         .all()
     )
-    return links
+    ue_codes = [l.ue_code for l in links]
+    if not ue_codes:
+        return []
+
+    ues = (
+        db.query(UE)
+        .filter(UE.code.in_(ue_codes))
+        .order_by(UE.code.asc())
+        .all()
+    )
+    return ues
 
 
 @router.post("/ues/enroll", response_model=StudentUEOut, tags=["student"])
@@ -187,6 +197,27 @@ async def enroll_in_ue(
     db.commit()
     db.refresh(link)
     return link
+
+
+@router.delete("/ues/{ue_code}", status_code=status.HTTP_204_NO_CONTENT, tags=["student"])
+async def unenroll_from_ue(
+    ue_code: str,
+    current_student: User = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    """
+    Désinscription de l'étudiant courant d'une UE.
+    """
+    assert current_student.role == RoleEnum.ETUDIANT
+    assert isinstance(ue_code, str) and ue_code.strip(), "ue_code invalide"
+
+    link = db.get(StudentUE, (current_student.matricule, ue_code))
+    if not link:
+        raise HTTPException(status_code=404, detail="Inscription introuvable.")
+
+    db.delete(link)
+    db.commit()
+    return None
 
 
 # ============================================================

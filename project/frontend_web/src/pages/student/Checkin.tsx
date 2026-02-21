@@ -1,45 +1,157 @@
-import React, { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { studentCheckin } from "../../api/student";
+import React, { useMemo, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { studentCheckin, studentGetSessions } from "../../api/student";
 import { Section } from "../../components/ui/Section";
+import { DataTable } from "../../components/ui/DataTable";
+import { EmptyState } from "../../components/ui/EmptyState";
 import { FormField } from "../../components/ui/FormField";
+import { Input } from "../../components/ui/Input";
+import { Modal } from "../../components/ui/Modal";
 
 export default function StudentCheckinPage() {
   const [sessionCodeId, setSessionCodeId] = useState("");
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [checkinOpen, setCheckinOpen] = useState(false);
   const checkinMutation = useMutation({ mutationFn: studentCheckin });
+
+  const { start, end, key } = useMemo(() => {
+    const now = new Date();
+    const today = formatDate(now);
+    const tomorrow = formatDate(addDays(now, 1));
+    return {
+      start: `${today}T00:00:00`,
+      end: `${tomorrow}T00:00:00`,
+      key: today,
+    };
+  }, []);
+
+  const sessionsQuery = useQuery({
+    queryKey: ["student", "checkin", "sessions", key],
+    queryFn: () => studentGetSessions({ start, end }),
+  });
+
+  const todaysSessions = useMemo(() => {
+    const sessions = sessionsQuery.data ?? [];
+    return [...sessions].sort((a, b) => {
+      const aDate = new Date(`${a.jour}T${a.start_time}`);
+      const bDate = new Date(`${b.jour}T${b.start_time}`);
+      return aDate.getTime() - bDate.getTime();
+    });
+  }, [sessionsQuery.data]);
+
+  const selectedSession = todaysSessions.find((s) => s.id === selectedSessionId) ?? null;
+
+  const openCheckin = (sessionId: string) => {
+    setSelectedSessionId(sessionId);
+    setSessionCodeId("");
+    setCheckinOpen(true);
+  };
 
   const handleCheckin = () => {
     console.assert(sessionCodeId.trim().length > 0, "[StudentCheckin] sessionCodeId requis");
+    console.assert(Boolean(selectedSessionId), "[StudentCheckin] session selection requise");
+    if (!selectedSessionId || !sessionCodeId.trim()) return;
     checkinMutation.mutate({ session_code_id: sessionCodeId });
   };
 
   return (
     <div className="space-y-6">
-      <Section title="Check-in" description="Valider une présence via un code de session (QR).">
-        <div className="grid gap-4 sm:grid-cols-3">
-          <FormField label="Session code ID (QR payload)">
-            <input
-              className="w-full"
+      <Section
+        title="Check-in"
+        description="Sélectionnez une session d'aujourd'hui puis entrez le code de session."
+      >
+        {sessionsQuery.isLoading ? <div className="text-sm text-slate-500">Chargement...</div> : null}
+        {sessionsQuery.isError ? <div className="text-sm text-red-600">Erreur lors du chargement.</div> : null}
+
+        {todaysSessions.length > 0 ? (
+          <DataTable
+            rows={todaysSessions}
+            rowKey={(row) => row.id}
+            columns={[
+              { key: "jour", label: "Date" },
+              {
+                key: "horaire",
+                label: "Horaire",
+                render: (row) => `${row.start_time} - ${row.end_time}`,
+              },
+              { key: "ue_code", label: "UE" },
+              { key: "session_type", label: "Type" },
+              {
+                key: "select",
+                label: "",
+                className: "text-right",
+                render: (row) => (
+                  <button
+                    className="btn btn-primary btn-sm"
+                    onClick={() => openCheckin(row.id)}
+                  >
+                    Choisir
+                  </button>
+                ),
+              },
+            ]}
+            pageSize={10}
+            empty="Aucune session aujourd'hui."
+          />
+        ) : null}
+
+        {todaysSessions.length === 0 && !sessionsQuery.isLoading ? (
+          <EmptyState
+            title="Aucune session aujourd'hui"
+            description="Vous n'avez pas de session planifiée pour aujourd'hui."
+          />
+        ) : null}
+
+        <Modal
+          open={checkinOpen}
+          title="Marquer ma présence"
+          description={
+            selectedSession
+              ? `${selectedSession.ue_code} • ${selectedSession.jour} ${selectedSession.start_time}-${selectedSession.end_time}`
+              : undefined
+          }
+          onClose={() => setCheckinOpen(false)}
+          actions={(
+            <>
+              <button className="btn btn-secondary" onClick={() => setCheckinOpen(false)}>
+                Annuler
+              </button>
+              <button
+                className="btn btn-primary"
+                onClick={handleCheckin}
+                disabled={checkinMutation.isPending}
+              >
+                {checkinMutation.isPending ? "Validation..." : "Valider"}
+              </button>
+            </>
+          )}
+        >
+          <FormField label="Code de session">
+            <Input
               value={sessionCodeId}
               onChange={(e) => setSessionCodeId(e.target.value)}
-              placeholder="UUID du SessionCode"
+              placeholder="Code fourni par le professeur"
             />
           </FormField>
-          <div className="flex items-end">
-            <button
-              className="btn btn-primary w-full"
-              onClick={handleCheckin}
-              disabled={checkinMutation.isPending}
-            >
-              {checkinMutation.isPending ? "Validation..." : "Valider ma présence"}
-            </button>
-          </div>
-          <div className="flex items-end text-sm text-slate-600">
+          <div className="mt-2 text-sm text-slate-600">
             {checkinMutation.isSuccess ? "Présence enregistrée." : null}
             {checkinMutation.isError ? "Erreur lors du check-in." : null}
           </div>
-        </div>
+        </Modal>
       </Section>
     </div>
   );
+}
+
+function formatDate(date: Date) {
+  const y = date.getFullYear();
+  const m = `${date.getMonth() + 1}`.padStart(2, "0");
+  const d = `${date.getDate()}`.padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function addDays(date: Date, days: number) {
+  const copy = new Date(date);
+  copy.setDate(copy.getDate() + days);
+  return copy;
 }

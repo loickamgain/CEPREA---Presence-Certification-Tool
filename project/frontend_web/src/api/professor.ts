@@ -148,6 +148,23 @@ export type JustificationDocumentOut = {
   date_depot: ISODateTime;
 };
 
+export type ProfessorJustificationOut = {
+  id: string;
+  presence_id: string;
+  justif_type: string; // JustifTypeEnum
+  fichier_ref: string;
+  intitule: string;
+  date_depot: ISODateTime;
+
+  presence_status: string; // PresenceStatusEnum
+  student_matricule: string;
+  session_id: string;
+  ue_code: string;
+  session_jour: ISODate;
+  session_start_time: TimeLike;
+  session_end_time: TimeLike;
+};
+
 /** SessionCodeOut + SessionCodeWithDisplay */
 export type SessionCodeOut = {
   id: string;
@@ -211,13 +228,21 @@ export async function professorUpdateProfile(payload: UserSelfUpdate): Promise<U
  * =========================================================
  * 2) UEs du professeur
  * =========================================================
- * GET  /professor/ues        -> List[UEOut]
- * POST /professor/ues/enroll -> {"detail": "..."} (pas de response_model)
+ * GET    /professor/ues        -> List[UEOut]
+ * GET    /professor/ues/all    -> List[UEOut]
+ * POST   /professor/ues/enroll -> {"detail": "..."} (pas de response_model)
+ * DELETE /professor/ues/{code} -> 204
  */
 
 export async function professorGetUEs(): Promise<UEOut[]> {
   const { data } = await http.get<UEOut[]>("/professor/ues");
   assertArray(data, "professorGetUEs.data");
+  return data;
+}
+
+export async function professorGetAllUEs(): Promise<UEOut[]> {
+  const { data } = await http.get<UEOut[]>("/professor/ues/all");
+  assertArray(data, "professorGetAllUEs.data");
   return data;
 }
 
@@ -230,6 +255,11 @@ export async function professorEnrollUE(payload: ProfessorEnrollUERequest): Prom
   const { data } = await http.post<ProfessorEnrollUEResponse>("/professor/ues/enroll", payload);
   console.assert(typeof data?.detail === "string", "[professorEnrollUE] detail manquant");
   return data;
+}
+
+export async function professorUnenrollUE(ue_code: string): Promise<void> {
+  assertNonEmptyString(ue_code, "ue_code");
+  await http.delete(`/professor/ues/${encodeURIComponent(ue_code)}`);
 }
 
 /**
@@ -414,20 +444,20 @@ export async function professorUpdatePresence(presence_id: string, payload: Pres
  * Query params:
  *  - session_id (optional)
  *  - ue_code (optional)
- * Response: List[JustificationDocumentOut]
+ * Response: List[ProfessorJustificationOut]
  */
 
 export async function professorGetJustifications(params?: {
   session_id?: string | null;
   ue_code?: string | null;
-}): Promise<JustificationDocumentOut[]> {
+}): Promise<ProfessorJustificationOut[]> {
   const session_id = params?.session_id ?? undefined;
   const ue_code = params?.ue_code ?? undefined;
 
   if (session_id != null) assertNonEmptyString(session_id, "params.session_id");
   if (ue_code != null) assertNonEmptyString(ue_code, "params.ue_code");
 
-  const { data } = await http.get<JustificationDocumentOut[]>("/professor/justifications", {
+  const { data } = await http.get<ProfessorJustificationOut[]>("/professor/justifications", {
     params: { session_id, ue_code },
   });
 

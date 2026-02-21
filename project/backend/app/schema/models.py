@@ -301,7 +301,8 @@ class JustificationDocument(Base):
     presence_id: Mapped[str] = mapped_column(String(36), ForeignKey("presences.id", ondelete="CASCADE"), nullable=False)
 
     justif_type: Mapped[JustifTypeEnum] = mapped_column(sa.Enum(JustifTypeEnum, name="justif_type_enum"), nullable=False)
-    fichier_ref: Mapped[str] = mapped_column(String(255), nullable=False)
+    # Stocke le fichier justificatif encodé (ex: data URL/base64)
+    fichier_ref: Mapped[str] = mapped_column(Text, nullable=False)
     intitule: Mapped[str] = mapped_column(String(255), nullable=False)
     date_depot = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 

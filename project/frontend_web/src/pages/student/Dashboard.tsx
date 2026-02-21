@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, CalendarCheck, ClipboardList, QrCode } from "lucide-react";
+import { BookOpen, CalendarCheck, ClipboardList } from "lucide-react";
 import { studentGetMyUEs, studentGetPresences, studentGetSessions } from "../../api/student";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { PageHeader } from "../../components/ui/PageHeader";
@@ -26,7 +26,7 @@ export default function StudentDashboardPage() {
     const data = sessionsQuery.data ?? [];
     return [...data]
       .sort((a, b) => new Date(a.jour).getTime() - new Date(b.jour).getTime())
-      .slice(0, 3);
+      .slice(0, 5);
   }, [sessionsQuery.data]);
 
   return (
@@ -35,11 +35,6 @@ export default function StudentDashboardPage() {
         kicker="CEPREA - Étudiant"
         title="Tableau de bord"
         subtitle="Suivi rapide de vos sessions, présences et UE en cours."
-        actions={(
-          <Link to={PATHS.student.checkin} className="btn btn-primary">
-            Check-in
-          </Link>
-        )}
       />
 
       <Section title="Indicateurs" description="Aperçu synthétique de votre parcours.">
@@ -94,7 +89,6 @@ export default function StudentDashboardPage() {
         <div className="grid gap-4 md:grid-cols-3">
           <QuickLink to={PATHS.student.sessions} label="Mes sessions" icon={<CalendarCheck size={18} />} />
           <QuickLink to={PATHS.student.uesAvailable} label="UE disponibles" icon={<BookOpen size={18} />} />
-          <QuickLink to={PATHS.student.checkin} label="Check-in" icon={<QrCode size={18} />} />
         </div>
       </Section>
     </div>

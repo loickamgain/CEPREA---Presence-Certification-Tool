@@ -28,7 +28,7 @@ export default function ProfessorSessionsPage() {
 
   return (
     <div className="space-y-6">
-      <Section title="Mes sessions (professeur)" description="Sessions des UE enseignées.">
+      <Section title="Mes sessions" description="Sessions des UE enseignées.">
         <div className="mb-4 grid gap-4 sm:grid-cols-3">
           <FormField label="Début (datetime)">
             <input

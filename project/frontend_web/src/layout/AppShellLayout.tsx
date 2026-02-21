@@ -11,7 +11,7 @@ export function AppShellLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
 
   const title = "CEPREA";
-  const subtitle = roleLabel(role);
+  const subtitle = user ? `Bonjour, ${user.prenom} ${user.nom}` : roleLabel(role);
 
   const userMini = useMemo(() => {
     if (!user) return null;

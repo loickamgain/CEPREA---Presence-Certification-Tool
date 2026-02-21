@@ -19,7 +19,7 @@ type Message = { type: "success" | "error"; text: string };
 type Props = {
   user: UserProfile;
   onUpdateProfile?: (patch: Partial<UserProfile>) => Promise<void> | void;
-  onUploadPhoto?: (file: File) => Promise<string> | void;
+  onUploadPhoto?: (file: File) => Promise<void> | void;
   onDeletePhoto?: () => Promise<void> | void;
   profileMessage?: Message | null;
   photoMessage?: Message | null;
@@ -279,7 +279,6 @@ export default function ProfilePage() {
       await updateMyPhoto({ photo_url: dataUrl });
       await refreshUser();
       setPhotoMessage({ type: "success", text: "Photo mise à jour." });
-      return dataUrl;
     } catch (error) {
       console.error("[ProfilePage] upload photo failed", error);
       setPhotoMessage({ type: "error", text: "Erreur lors de l'envoi de la photo." });

@@ -69,7 +69,7 @@ from app.schema.models import (
 # Schemas (Pydantic)
 # ============================================================
 from app.schema.schema import (
-    JustificationDocumentOut,
+    ProfessorJustificationOut,
     ManualPresenceCreate,
     PresenceOut,
     PresenceUpdate,
@@ -207,6 +207,20 @@ async def list_my_ues(
     return ues
 
 
+@router.get("/ues/all", response_model=List[UEOut], tags=["professor"])
+async def list_all_ues(
+    current_prof: User = Depends(require_professor),
+    db: Session = Depends(get_db),
+):
+    """
+    Liste toutes les UEs pour que le professeur puisse s'y associer.
+    """
+    assert current_prof.role == RoleEnum.PROFESSEUR
+
+    ues = db.query(UE).order_by(UE.code.asc()).all()
+    return ues
+
+
 @router.post("/ues/enroll", tags=["professor"])
 async def enroll_in_ue_as_professor(
     payload: ProfessorEnrollUERequest,
@@ -239,6 +253,27 @@ async def enroll_in_ue_as_professor(
     db.commit()
     db.refresh(link)
     return {"detail": "Association à l’UE enregistrée."}
+
+
+@router.delete("/ues/{ue_code}", status_code=status.HTTP_204_NO_CONTENT, tags=["professor"])
+async def unenroll_from_ue_as_professor(
+    ue_code: str,
+    current_prof: User = Depends(require_professor),
+    db: Session = Depends(get_db),
+):
+    """
+    Désassociation du professeur courant d'une UE.
+    """
+    assert current_prof.role == RoleEnum.PROFESSEUR
+    assert isinstance(ue_code, str) and ue_code.strip(), "ue_code invalide"
+
+    link = db.get(TeacherUE, (current_prof.matricule, ue_code))
+    if not link:
+        raise HTTPException(status_code=404, detail="Association introuvable.")
+
+    db.delete(link)
+    db.commit()
+    return None
 
 
 # ============================================================
@@ -684,7 +719,7 @@ async def update_presence(
 
 @router.get(
     "/justifications",
-    response_model=List[JustificationDocumentOut],
+    response_model=List[ProfessorJustificationOut],
     tags=["professor"],
 )
 async def list_justifications_for_professor(
@@ -713,7 +748,7 @@ async def list_justifications_for_professor(
         return []
 
     q = (
-        db.query(JustificationDocument)
+        db.query(JustificationDocument, Presence, SessionModel)
         .join(Presence, JustificationDocument.presence_id == Presence.id)
         .join(SessionModel, Presence.session_id == SessionModel.id)
         .filter(SessionModel.ue_code.in_(my_ue_codes))
@@ -727,7 +762,29 @@ async def list_justifications_for_professor(
             raise HTTPException(status_code=403, detail="Accès interdit : vous n'enseignez pas cette UE.")
         q = q.filter(SessionModel.ue_code == ue_code)
 
-    return q.all()
+    rows = (
+        q.order_by(SessionModel.jour.asc(), SessionModel.start_time.asc(), JustificationDocument.date_depot.asc())
+        .all()
+    )
+
+    return [
+        ProfessorJustificationOut(
+            id=justif.id,
+            presence_id=justif.presence_id,
+            justif_type=justif.justif_type,
+            fichier_ref=justif.fichier_ref,
+            intitule=justif.intitule,
+            date_depot=justif.date_depot,
+            presence_status=presence.status,
+            student_matricule=presence.student_matricule,
+            session_id=presence.session_id,
+            ue_code=session.ue_code,
+            session_jour=session.jour,
+            session_start_time=session.start_time,
+            session_end_time=session.end_time,
+        )
+        for justif, presence, session in rows
+    ]
 
 
 @router.post(

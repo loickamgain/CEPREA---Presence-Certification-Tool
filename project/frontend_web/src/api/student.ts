@@ -209,7 +209,7 @@ export async function studentUpdateProfile(payload: UserSelfUpdate): Promise<Use
  * 2) UEs
  * =========================================================
  * GET  /student/ues/available -> List[UEOut]
- * GET  /student/ues/my        -> List[StudentUEOut]  (IMPORTANT)
+ * GET  /student/ues/my        -> List[UEOut]  (IMPORTANT)
  * POST /student/ues/enroll    -> StudentUEOut
  */
 
@@ -219,8 +219,8 @@ export async function studentGetAvailableUEs(): Promise<UEOut[]> {
   return data;
 }
 
-export async function studentGetMyUEs(): Promise<StudentUEOut[]> {
-  const { data } = await http.get<StudentUEOut[]>("/student/ues/my");
+export async function studentGetMyUEs(): Promise<UEOut[]> {
+  const { data } = await http.get<UEOut[]>("/student/ues/my");
   assertArray(data, "studentGetMyUEs.data");
   return data;
 }
@@ -234,6 +234,11 @@ export async function studentEnrollUE(payload: StudentEnrollUERequest): Promise<
   console.assert(typeof data?.user_matricule === "string", "[studentEnrollUE] user_matricule manquant");
   console.assert(typeof data?.ue_code === "string", "[studentEnrollUE] ue_code manquant");
   return data;
+}
+
+export async function studentUnenrollUE(ue_code: string): Promise<void> {
+  assertNonEmptyString(ue_code, "ue_code");
+  await http.delete(`/student/ues/${encodeURIComponent(ue_code)}`);
 }
 
 /**

@@ -83,7 +83,7 @@ export async function register(payload: RegisterRequest): Promise<RegisterRespon
   console.assert(payload && typeof payload === "object", "[auth.register] payload requis");
   console.assert(payload.nom.trim().length > 0, "[auth.register] nom requis");
   console.assert(payload.prenom.trim().length > 0, "[auth.register] prenom requis");
-  console.assert(payload.date_naissance, "[auth.register] date_naissance requise");
+  console.assert(!!payload.date_naissance, "[auth.register] date_naissance requise");
   console.assert(payload.password.length >= 8, "[auth.register] mot de passe trop court");
 
   const { data } = await http.post<RegisterResponse>("/auth/register", payload);
