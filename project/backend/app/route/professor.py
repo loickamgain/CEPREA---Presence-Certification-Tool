@@ -31,7 +31,7 @@ from typing import Dict, List, Optional
 # Third-party libraries
 # ============================================================
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import and_, or_, update
+from sqlalchemy import and_, or_, update, func
 from sqlalchemy.orm import Session
 
 # ============================================================
@@ -75,6 +75,8 @@ from app.schema.schema import (
     PresenceUpdate,
     ProfessorEnrollUERequest,
     ProfessorUeStats,
+    ProfessorUePresenceSeries,
+    ProfessorUePresencePoint,
     SessionCodeOut,
     SessionCodeWithDisplay,
     SessionOut,
@@ -959,6 +961,146 @@ async def get_professor_stats_by_ue(
                 ue_nom=ue_nom,
                 heures_inscrites=heures_inscrites_dec,
                 heures_suivies=heures_suivies_dec,
+            )
+        )
+
+    return results
+
+
+@router.get(
+    "/stats/by-ue/series",
+    response_model=List[ProfessorUePresenceSeries],
+    tags=["professor"],
+)
+async def get_professor_stats_by_ue_series(
+    start: Optional[datetime] = None,
+    end: Optional[datetime] = None,
+    granularity: str = "day",
+    current_prof: User = Depends(require_professor),
+    db: Session = Depends(get_db),
+):
+    """
+    Séries temporelles par UE (présents vs absents).
+
+    - granularity: "day" (default) ou "week"
+    - absents = inscrits UE - présents (PRESENT) pour chaque session
+    """
+    assert current_prof.role == RoleEnum.PROFESSEUR
+
+    if granularity not in ("day", "week", "month", "academic_year"):
+        raise HTTPException(status_code=400, detail="granularity invalide (day|week|month|academic_year)")
+
+    now = utcnow()
+    if start is None:
+        start = datetime(now.year, 9, 1, tzinfo=now.tzinfo)
+    if end is None:
+        end = now
+
+    if start >= end:
+        raise HTTPException(status_code=400, detail="Période invalide : start doit être < end.")
+
+    start_date, start_t = start.date(), start.time()
+    end_date, end_t = end.date(), end.time()
+
+    # 1) UEs du prof via table d'association
+    my_links = (
+        db.query(TeacherUE.ue_code)
+        .filter(TeacherUE.user_matricule == current_prof.matricule)
+        .all()
+    )
+    my_ue_codes = [row[0] for row in my_links]
+
+    if not my_ue_codes:
+        return []
+
+    # 2) Nom des UEs (pour affichage)
+    ue_rows = db.query(UE.code, UE.nom).filter(UE.code.in_(my_ue_codes)).all()
+    ue_name_by_code = {code: nom for code, nom in ue_rows}
+
+    # 3) Sessions des UEs autorisées + filtres période
+    sessions = (
+        db.query(SessionModel)
+        .filter(SessionModel.ue_code.in_(my_ue_codes))
+        .filter(
+            or_(
+                SessionModel.jour > start_date,
+                and_(SessionModel.jour == start_date, SessionModel.start_time >= start_t),
+            )
+        )
+        .filter(
+            or_(
+                SessionModel.jour < end_date,
+                and_(SessionModel.jour == end_date, SessionModel.start_time < end_t),
+            )
+        )
+        .all()
+    )
+
+    # Compter les étudiants inscrits par UE
+    enroll_rows = (
+        db.query(StudentUE.ue_code, func.count(StudentUE.user_matricule))
+        .filter(StudentUE.ue_code.in_(my_ue_codes))
+        .group_by(StudentUE.ue_code)
+        .all()
+    )
+    enrolled_by_ue = {code: int(count) for code, count in enroll_rows}
+
+    # Préparer structure (même si pas de sessions)
+    series_by_ue: Dict[str, Dict[date, Dict[str, int]]] = {code: {} for code in my_ue_codes}
+
+    if sessions:
+        session_ids = [s.id for s in sessions]
+
+        present_rows = (
+            db.query(Presence.session_id, func.count(Presence.id))
+            .filter(
+                Presence.session_id.in_(session_ids),
+                Presence.status == PresenceStatusEnum.PRESENT,
+            )
+            .group_by(Presence.session_id)
+            .all()
+        )
+        present_by_session = {sid: int(count) for sid, count in present_rows}
+
+        for s in sessions:
+            total = enrolled_by_ue.get(s.ue_code, 0)
+            present = present_by_session.get(s.id, 0)
+            absent = max(total - present, 0)
+
+            bucket_date = s.jour
+            if granularity == "week":
+                bucket_date = s.jour - timedelta(days=s.jour.weekday())
+            elif granularity == "month":
+                bucket_date = date(s.jour.year, s.jour.month, 1)
+            elif granularity == "academic_year":
+                start_year = s.jour.year if s.jour.month >= 9 else s.jour.year - 1
+                bucket_date = date(start_year, 9, 1)
+
+            by_date = series_by_ue.setdefault(s.ue_code, {})
+            entry = by_date.get(bucket_date)
+            if entry is None:
+                by_date[bucket_date] = {"present": present, "absent": absent}
+            else:
+                entry["present"] += present
+                entry["absent"] += absent
+
+    results: List[ProfessorUePresenceSeries] = []
+    for ue_code in sorted(series_by_ue.keys()):
+        points_map = series_by_ue.get(ue_code, {})
+        points = [
+            ProfessorUePresencePoint(
+                date=point_date,
+                present=vals["present"],
+                absent=vals["absent"],
+            )
+            for point_date, vals in sorted(points_map.items(), key=lambda item: item[0])
+        ]
+
+        results.append(
+            ProfessorUePresenceSeries(
+                ue_code=ue_code,
+                ue_nom=ue_name_by_code.get(ue_code),
+                points=points,
             )
         )
 

@@ -1,25 +1,91 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { professorGetStatsByUE } from "../../api/professor";
+import {
+  professorGetStatsByUE,
+  professorGetStatsByUEPresenceSeries,
+  professorGetUEs,
+} from "../../api/professor";
 import { Section } from "../../components/ui/Section";
 import { DataTable } from "../../components/ui/DataTable";
 import { FormField } from "../../components/ui/FormField";
+import {
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 export default function ProfessorStatsByUePage() {
   const [start, setStart] = useState<string>("");
   const [end, setEnd] = useState<string>("");
+  const [granularity, setGranularity] = useState<"day" | "week" | "month" | "academic_year">("day");
+  const [selectedUe, setSelectedUe] = useState<string>("ALL");
 
-  const { data, isLoading, error } = useQuery({
+  const uesQuery = useQuery({
+    queryKey: ["professor", "ues", "mine"],
+    queryFn: professorGetUEs,
+  });
+
+  const statsQuery = useQuery({
     queryKey: ["professor", "stats", "by-ue", start, end],
     // Pass empty filters as null to match backend signatures.
     queryFn: () => professorGetStatsByUE({ start: start || null, end: end || null }),
   });
 
+  const seriesQuery = useQuery({
+    queryKey: ["professor", "stats", "by-ue", "series", start, end, granularity],
+    queryFn: () =>
+      professorGetStatsByUEPresenceSeries({
+        start: start || null,
+        end: end || null,
+        granularity,
+      }),
+  });
+
+  const isLoading = uesQuery.isLoading || statsQuery.isLoading || seriesQuery.isLoading;
+  const error = uesQuery.error || statsQuery.error || seriesQuery.error;
+
+  const rows = useMemo(() => {
+    const ues = uesQuery.data ?? [];
+    const stats = statsQuery.data ?? [];
+    const statsByCode = new Map(stats.map((stat) => [stat.ue_code, stat]));
+
+    return [...ues]
+      .sort((a, b) => a.code.localeCompare(b.code))
+      .map((ue) => {
+        const stat = statsByCode.get(ue.code);
+        const heuresInscrites = Number(stat?.heures_inscrites ?? 0);
+        const heuresSuivies = Number(stat?.heures_suivies ?? 0);
+        return {
+          ue_code: ue.code,
+          ue_nom: ue.nom,
+          heures_inscrites: heuresInscrites,
+          heures_suivies: heuresSuivies,
+          taux_presence: formatPercent(heuresSuivies, heuresInscrites),
+        };
+      });
+  }, [uesQuery.data, statsQuery.data]);
+
+  const filteredRows = useMemo(() => {
+    if (selectedUe === "ALL") return rows;
+    return rows.filter((row) => row.ue_code === selectedUe);
+  }, [rows, selectedUe]);
+
+  const filteredSeries = useMemo(() => {
+    const series = seriesQuery.data ?? [];
+    if (selectedUe === "ALL") return series;
+    return series.filter((serie) => serie.ue_code === selectedUe);
+  }, [seriesQuery.data, selectedUe]);
+
   return (
     <div className="space-y-6">
-      <Section title="Statistiques par UE" description="Heures prévues vs suivies (présences PRESENT).">
+      <Section title="Statistiques par UE" description="Statistiques pour chaque UE que vous enseignez.">
         <div className="form-stack">
-          <div className="form-grid sm:grid-cols-3">
+          <div className="form-grid sm:grid-cols-4">
             <FormField label="Début (datetime)">
               <input
                 type="datetime-local"
@@ -36,23 +102,168 @@ export default function ProfessorStatsByUePage() {
                 onChange={(e) => setEnd(e.target.value)}
               />
             </FormField>
+            <FormField label="Granularité">
+              <select
+                className="w-full"
+                value={granularity}
+                onChange={(e) => setGranularity(e.target.value as "day" | "week" | "month" | "academic_year")}
+              >
+                <option value="day">Jour</option>
+                <option value="week">Semaine</option>
+                <option value="month">Mois</option>
+                <option value="academic_year">Année académique</option>
+              </select>
+            </FormField>
+            <FormField label="UE">
+              <select
+                className="w-full"
+                value={selectedUe}
+                onChange={(e) => setSelectedUe(e.target.value)}
+              >
+                <option value="ALL">Toutes les UE</option>
+                {(uesQuery.data ?? []).map((ue) => (
+                  <option key={ue.code} value={ue.code}>
+                    {ue.code} — {ue.nom}
+                  </option>
+                ))}
+              </select>
+            </FormField>
           </div>
 
           {isLoading ? <div>Chargement...</div> : null}
           {error ? <div className="text-sm text-red-600">Erreur lors du chargement.</div> : null}
-          {data ? (
+          {filteredRows.length === 0 && !isLoading ? (
+            <div className="text-sm text-slate-600">Aucune UE assignée.</div>
+          ) : null}
+          {filteredRows.length > 0 ? (
             <DataTable
-              rows={data}
+              rows={filteredRows}
               columns={[
                 { key: "ue_code", label: "UE" },
                 { key: "ue_nom", label: "Nom" },
                 { key: "heures_inscrites", label: "Heures prévues" },
                 { key: "heures_suivies", label: "Heures suivies" },
+                { key: "taux_presence", label: "Taux présence" },
               ]}
             />
           ) : null}
         </div>
       </Section>
+
+      <Section
+        title="Présences vs absences"
+        description="Rapport des présences (PRESENT) et absences pour la période sélectionnée."
+      >
+        {filteredSeries.length > 0 ? (
+          <div className="grid gap-6 lg:grid-cols-2">
+            {filteredSeries.map((serie) => (
+              <div key={serie.ue_code} className="surface-card p-4">
+                <div className="card-header">
+                  <div>
+                    <div className="card-title">{serie.ue_code}</div>
+                    <div className="card-description">{serie.ue_nom ?? "UE sans nom"}</div>
+                  </div>
+                </div>
+                <div className="mt-4 h-64">
+                  {serie.points.length === 0 ? (
+                    <div className="text-sm text-slate-500">Aucune donnée sur la période.</div>
+                  ) : (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={serie.points}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="date" tickFormatter={(value) => formatBucketLabel(String(value), granularity)} />
+                        <YAxis allowDecimals={false} />
+                        <Tooltip content={({ active, payload, label }) => (
+                          <PresenceTooltip
+                            active={active}
+                            payload={payload}
+                            label={String(label)}
+                            granularity={granularity}
+                          />
+                        )} />
+                        <Legend />
+                        <Line
+                          type="monotone"
+                          dataKey="present"
+                          name="Présents"
+                          stroke="var(--primary)"
+                          strokeWidth={2}
+                          dot={false}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="absent"
+                          name="Absents"
+                          stroke="#ef4444"
+                          strokeWidth={2}
+                          dot={false}
+                        />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="text-sm text-slate-600">Aucune donnée à afficher.</div>
+        )}
+      </Section>
+    </div>
+  );
+}
+
+function formatBucketLabel(rawDate: string, granularity: "day" | "week" | "month" | "academic_year") {
+  const [y, m = "01", d = "01"] = rawDate.split("-");
+  const year = Number(y);
+  const month = Number(m);
+  const day = Number(d);
+  if (!year || !month || !day) return rawDate;
+
+  const pad = (val: number) => `${val}`.padStart(2, "0");
+
+  if (granularity === "month") {
+    return `${pad(month)}/${year}`;
+  }
+  if (granularity === "academic_year") {
+    const startYear = month >= 9 ? year : year - 1;
+    const endYear = startYear + 1;
+    return `Année ${startYear}-${String(endYear).slice(-2)}`;
+  }
+  if (granularity === "week") {
+    return `Semaine du ${pad(day)}/${pad(month)}/${year}`;
+  }
+  return `${pad(day)}/${pad(month)}/${year}`;
+}
+
+function formatPercent(value: number, total: number) {
+  if (!total || total <= 0) return "0%";
+  const pct = Math.round((value / total) * 1000) / 10;
+  return `${pct}%`;
+}
+
+function PresenceTooltip({
+  active,
+  payload,
+  label,
+  granularity,
+}: {
+  active?: boolean;
+  payload?: Array<{ dataKey?: string; value?: number }>;
+  label: string;
+  granularity: "day" | "week" | "month" | "academic_year";
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const present = Number(payload.find((item) => item.dataKey === "present")?.value ?? 0);
+  const absent = Number(payload.find((item) => item.dataKey === "absent")?.value ?? 0);
+  const total = present + absent;
+
+  return (
+    <div className="surface-card p-2 text-xs">
+      <div className="text-slate-600">{formatBucketLabel(label, granularity)}</div>
+      <div className="mt-1 text-slate-900">Présents: {present}</div>
+      <div className="text-slate-900">Absents: {absent}</div>
+      <div className="text-slate-900">Taux présence: {formatPercent(present, total)}</div>
     </div>
   );
 }

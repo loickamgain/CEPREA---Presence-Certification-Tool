@@ -408,6 +408,24 @@ class StudentUeStats(BaseModel):
     heures_abs_justifiees: Decimal
     heures_abs_non_justifiees: Decimal
 
+
+class StudentUePresencePoint(BaseModel):
+    """
+    Point temporel de présence/absence pour un étudiant.
+    """
+    date: date
+    present: int
+    absent: int
+
+
+class StudentUePresenceSeries(BaseModel):
+    """
+    Série temporelle de présences/absences par UE (étudiant).
+    """
+    ue_code: str
+    ue_intitule: Optional[str] = None
+    points: List[StudentUePresencePoint] = Field(default_factory=list)
+
 class SessionCheckinRequest(BaseModel):
     """
     Payload pour l'enregistrement de présence via un code de session.
@@ -546,6 +564,24 @@ class ProfessorUeStats(BaseModel):
 
     heures_inscrites: Decimal
     heures_suivies: Decimal
+
+
+class ProfessorUePresencePoint(BaseModel):
+    """
+    Point temporel de présence/absence agrégé.
+    """
+    date: date
+    present: int
+    absent: int
+
+
+class ProfessorUePresenceSeries(BaseModel):
+    """
+    Série temporelle de présences/absences par UE.
+    """
+    ue_code: str
+    ue_nom: Optional[str] = None
+    points: List[ProfessorUePresencePoint] = Field(default_factory=list)
 
 # ============================================================
 # Modèles Pydantic spécifiques au module admin

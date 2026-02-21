@@ -41,7 +41,7 @@ export default function StudentUesAvailablePage() {
                 label: "Actions",
                 render: (row) => (
                   <button
-                    className="btn btn-secondary btn-xs"
+                    className="btn btn-primary btn-xs"
                     onClick={() => {
                       console.assert(
                         typeof row.code === "string" && row.code.trim().length > 0,

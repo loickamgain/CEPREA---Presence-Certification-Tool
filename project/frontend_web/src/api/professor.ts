@@ -190,6 +190,18 @@ export type ProfessorUeStats = {
   heures_suivies: DecimalLike;
 };
 
+export type ProfessorUePresencePoint = {
+  date: ISODate;
+  present: number;
+  absent: number;
+};
+
+export type ProfessorUePresenceSeries = {
+  ue_code: string;
+  ue_nom?: string | null;
+  points: ProfessorUePresencePoint[];
+};
+
 /**
  * =========================================================
  * 1) Profil professeur
@@ -518,5 +530,36 @@ export async function professorGetStatsByUE(params?: {
   });
 
   assertArray(data, "professorGetStatsByUE.data");
+  return data;
+}
+
+export async function professorGetStatsByUEPresenceSeries(params?: {
+  start?: Date | string | null;
+  end?: Date | string | null;
+  granularity?: "day" | "week" | "month" | "academic_year" | null;
+}): Promise<ProfessorUePresenceSeries[]> {
+  const start = toIsoOrUndefined(params?.start);
+  const end = toIsoOrUndefined(params?.end);
+  const granularity = params?.granularity ?? undefined;
+
+  if (granularity !== undefined) {
+    console.assert(
+      granularity === "day" ||
+      granularity === "week" ||
+      granularity === "month" ||
+      granularity === "academic_year",
+      "[professorGetStatsByUEPresenceSeries] granularity invalide"
+    );
+  }
+
+  if (start && end) {
+    console.assert(new Date(start).getTime() < new Date(end).getTime(), "[professorGetStatsByUEPresenceSeries] start doit être < end");
+  }
+
+  const { data } = await http.get<ProfessorUePresenceSeries[]>("/professor/stats/by-ue/series", {
+    params: { start, end, granularity },
+  });
+
+  assertArray(data, "professorGetStatsByUEPresenceSeries.data");
   return data;
 }

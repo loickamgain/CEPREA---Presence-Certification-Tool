@@ -108,12 +108,6 @@ export function Sidebar() {
 
   return (
     <aside className="sidebar">
-      <div className="surface-card sidebar-brand">
-        <div className="text-xs uppercase tracking-wide text-slate-500">CEPREA</div>
-        <div className="text-lg font-semibold text-primary">Tableau de bord</div>
-        <div className="mt-2 text-xs text-slate-500">Certification des présences</div>
-      </div>
-
       <div className="surface-card mt-4 p-3">
         {sections.map((section) => (
           <div className="nav-section" key={section.title}>

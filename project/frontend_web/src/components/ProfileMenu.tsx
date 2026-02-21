@@ -14,9 +14,10 @@ export type UserMini = {
 type Props = {
   user: UserMini;
   onLogout: () => Promise<void> | void;
+  showAvatar?: boolean;
 };
 
-export function ProfileMenu({ user, onLogout }: Props) {
+export function ProfileMenu({ user, onLogout, showAvatar = true }: Props) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
@@ -42,13 +43,15 @@ export function ProfileMenu({ user, onLogout }: Props) {
         aria-haspopup="menu"
         aria-expanded={open}
       >
-        <div className="avatar" style={{ width: 36, height: 36 }}>
-          {user.photoUrl ? (
-            <img src={user.photoUrl} alt="Photo de profil" />
-          ) : (
-            <span className="text-sm font-semibold text-slate-600">{initials}</span>
-          )}
-        </div>
+        {showAvatar ? (
+          <div className="avatar" style={{ width: 36, height: 36 }}>
+            {user.photoUrl ? (
+              <img src={user.photoUrl} alt="Photo de profil" />
+            ) : (
+              <span className="text-sm font-semibold text-slate-600">{initials}</span>
+            )}
+          </div>
+        ) : null}
 
         <div className="hidden sm:flex flex-col items-start leading-tight">
           <span className="text-sm font-semibold text-slate-900">

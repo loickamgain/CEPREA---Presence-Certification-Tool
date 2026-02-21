@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { studentCheckin, studentGetSessions } from "../../api/student";
 import { Section } from "../../components/ui/Section";
@@ -12,9 +12,10 @@ export default function StudentCheckinPage() {
   const [sessionCodeId, setSessionCodeId] = useState("");
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [checkinOpen, setCheckinOpen] = useState(false);
+  const [clock, setClock] = useState(Date.now());
   const checkinMutation = useMutation({ mutationFn: studentCheckin });
 
-  const { start, end, key } = useMemo(() => {
+  const { start, end, key, todayStr } = useMemo(() => {
     const now = new Date();
     const today = formatDate(now);
     const tomorrow = formatDate(addDays(now, 1));
@@ -22,6 +23,7 @@ export default function StudentCheckinPage() {
       start: `${today}T00:00:00`,
       end: `${tomorrow}T00:00:00`,
       key: today,
+      todayStr: today,
     };
   }, []);
 
@@ -41,7 +43,36 @@ export default function StudentCheckinPage() {
 
   const selectedSession = todaysSessions.find((s) => s.id === selectedSessionId) ?? null;
 
+  useEffect(() => {
+    const id = window.setInterval(() => setClock(Date.now()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  const nowMinutes = useMemo(() => {
+    const now = new Date(clock);
+    return now.getHours() * 60 + now.getMinutes();
+  }, [clock]);
+
+  const parseTimeToMinutes = (value?: string | null) => {
+    if (!value) return null;
+    const [h, m] = value.split(":");
+    const hours = Number(h);
+    const minutes = Number(m);
+    if (Number.isNaN(hours) || Number.isNaN(minutes)) return null;
+    return hours * 60 + minutes;
+  };
+
+  const canCheckin = (session: { jour: string; start_time: string; end_time: string }) => {
+    if (session.jour !== todayStr) return false;
+    const startMinutes = parseTimeToMinutes(session.start_time);
+    const endMinutes = parseTimeToMinutes(session.end_time);
+    if (startMinutes == null || endMinutes == null) return false;
+    return nowMinutes >= startMinutes && nowMinutes <= endMinutes;
+  };
+
   const openCheckin = (sessionId: string) => {
+    const session = todaysSessions.find((s) => s.id === sessionId);
+    if (!session || !canCheckin(session)) return;
     setSelectedSessionId(sessionId);
     setSessionCodeId("");
     setCheckinOpen(true);
@@ -51,6 +82,7 @@ export default function StudentCheckinPage() {
     console.assert(sessionCodeId.trim().length > 0, "[StudentCheckin] sessionCodeId requis");
     console.assert(Boolean(selectedSessionId), "[StudentCheckin] session selection requise");
     if (!selectedSessionId || !sessionCodeId.trim()) return;
+    if (selectedSession && !canCheckin(selectedSession)) return;
     checkinMutation.mutate({ session_code_id: sessionCodeId });
   };
 
@@ -84,6 +116,7 @@ export default function StudentCheckinPage() {
                   <button
                     className="btn btn-primary btn-sm"
                     onClick={() => openCheckin(row.id)}
+                    disabled={!canCheckin(row)}
                   >
                     Choisir
                   </button>
@@ -101,6 +134,9 @@ export default function StudentCheckinPage() {
             description="Vous n'avez pas de session planifiée pour aujourd'hui."
           />
         ) : null}
+        <div className="mt-2 text-xs text-slate-500">
+          Le check-in est disponible uniquement pendant l'horaire du cours.
+        </div>
 
         <Modal
           open={checkinOpen}
