@@ -23,7 +23,7 @@ import hmac
 import hashlib
 import os
 import secrets
-from datetime import date, datetime, timedelta, time
+from datetime import date, datetime, timedelta, time, timezone
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Dict, List, Optional
 
@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 # Application core
 # ============================================================
 from app.core.deps import require_professor
+from app.core.auto_absences import auto_record_absences_for_session
 from app.core.identity import (
     normalize_nom_for_db,
     normalize_prenom_for_db,
@@ -53,6 +54,7 @@ from app.database.database import get_db
 # ============================================================
 from app.schema.models import (
     JustificationDocument,
+    Message,
     Presence,
     PresenceStatusEnum,
     RoleEnum,
@@ -89,17 +91,213 @@ from app.schema.schema import (
 
 router = APIRouter()
 
+
+def _notify_secretariat_professor_ue_assign(
+    db: Session,
+    professor: User,
+    ue_code: str,
+    ue_nom: Optional[str],
+    source: str,
+) -> None:
+    """
+    Notifie le secrétariat lorsqu'un professeur s'associe à une UE.
+    """
+    assert isinstance(db, Session)
+    assert isinstance(professor, User)
+    assert isinstance(ue_code, str) and ue_code.strip(), "ue_code invalide"
+    assert isinstance(source, str) and source.strip(), "source invalide"
+    secretaires = db.query(User).filter(User.role == RoleEnum.SECRETARIAT).all()
+    if not secretaires:
+        return
+    now_label = utcnow().date().isoformat()
+    ue_label = f"{ue_code} — {ue_nom}" if ue_nom else ue_code
+    for sec in secretaires:
+        msg = Message(
+            recipient_matricule=sec.matricule,
+            sender_matricule=None,
+            message_type="UE_PROF_ASSIGNMENT_NOTICE",
+            title="Affectation d’un professeur à une UE",
+            body=(
+                "Expéditeur : Système CEPREA\n\n"
+                "Un professeur a été affecté à une unité d’enseignement.\n\n"
+                f"Professeur : {professor.prenom} {professor.nom}\n"
+                f"Matricule : {professor.matricule}\n"
+                f"UE : {ue_label}\n"
+                f"Date d’affectation : {now_label}\n\n"
+                "Merci d’enregistrer cette information pour le suivi administratif."
+            ),
+            metadata_={
+                "prof_matricule": professor.matricule,
+                "ue_code": ue_code,
+                "ue_nom": ue_nom,
+                "source": source,
+                "date": now_label,
+            },
+            created_at=utcnow(),
+        )
+        db.add(msg)
+
+
+def _notify_student_justification_approved(
+    db: Session,
+    student: User,
+    professor: User,
+    presence: Presence,
+    session: SessionModel,
+) -> None:
+    assert isinstance(db, Session)
+    assert isinstance(student, User)
+    assert isinstance(professor, User)
+    assert isinstance(presence, Presence)
+    assert isinstance(session, SessionModel)
+    ue_obj = session.ue or db.get(UE, session.ue_code)
+    ue_label = _build_ue_label(session.ue_code, ue_obj.nom if ue_obj else None)
+    date_label = session.jour.isoformat()
+    start_label = _format_time(session.start_time)
+    end_label = _format_time(session.end_time)
+
+    heures = presence.heures_comptees
+    heures_val = float(heures) if heures is not None else _session_duration_hours(session)
+    heures_label = _format_hours(heures_val)
+
+    body = (
+        f"Expéditeur : {professor.prenom} {professor.nom}\n\n"
+        f"Bonjour {student.prenom},\n\n"
+        "Votre demande de justification d’absence pour la séance suivante :\n\n"
+        f"{ue_label} — {date_label} — {start_label}–{end_label} ({heures_label} h)\n\n"
+        "a été VALIDÉE.\n\n"
+        "Statut de l’absence : Justifiée\n\n"
+        "Vous pouvez consulter les détails dans votre espace personnel."
+    )
+
+    msg = Message(
+        recipient_matricule=student.matricule,
+        sender_matricule=professor.matricule,
+        message_type="JUSTIFICATION_APPROVED",
+        title=f"Justification validée — {ue_label} ({date_label})",
+        body=body,
+        metadata_={
+            "student_matricule": student.matricule,
+            "presence_id": presence.id,
+            "session_id": session.id,
+            "ue_code": session.ue_code,
+            "ue_nom": ue_obj.nom if ue_obj else None,
+            "date_seance": date_label,
+            "heure_debut": start_label,
+            "heure_fin": end_label,
+            "nb_heures": heures_val,
+        },
+        created_at=utcnow(),
+    )
+    db.add(msg)
+
+
+def _notify_student_justification_rejected(
+    db: Session,
+    student: User,
+    professor: User,
+    presence: Presence,
+    session: SessionModel,
+    commentaire_professeur: Optional[str],
+) -> None:
+    assert isinstance(db, Session)
+    assert isinstance(student, User)
+    assert isinstance(professor, User)
+    assert isinstance(presence, Presence)
+    assert isinstance(session, SessionModel)
+    ue_obj = session.ue or db.get(UE, session.ue_code)
+    ue_label = _build_ue_label(session.ue_code, ue_obj.nom if ue_obj else None)
+    date_label = session.jour.isoformat()
+    start_label = _format_time(session.start_time)
+    end_label = _format_time(session.end_time)
+
+    heures = presence.heures_comptees
+    heures_val = float(heures) if heures is not None else _session_duration_hours(session)
+    heures_label = _format_hours(heures_val)
+
+    comment = (commentaire_professeur or "").strip() or "Non renseigné"
+
+    body = (
+        f"Expéditeur : {professor.prenom} {professor.nom}\n\n"
+        f"Bonjour {student.prenom},\n\n"
+        "Votre demande de justification d’absence pour la séance suivante :\n\n"
+        f"{ue_label} — {date_label} — {start_label}–{end_label} ({heures_label} h)\n\n"
+        "a été REFUSÉE.\n\n"
+        f"Motif du refus : {comment}\n\n"
+        "Statut de l’absence : Non justifiée\n\n"
+        "Si la période est encore ouverte, vous pouvez soumettre une nouvelle justification "
+        "accompagnée de pièces justificatives."
+    )
+
+    msg = Message(
+        recipient_matricule=student.matricule,
+        sender_matricule=professor.matricule,
+        message_type="JUSTIFICATION_REJECTED",
+        title=f"Justification refusée — {ue_label} ({date_label})",
+        body=body,
+        metadata_={
+            "student_matricule": student.matricule,
+            "presence_id": presence.id,
+            "session_id": session.id,
+            "ue_code": session.ue_code,
+            "ue_nom": ue_obj.nom if ue_obj else None,
+            "date_seance": date_label,
+            "heure_debut": start_label,
+            "heure_fin": end_label,
+            "nb_heures": heures_val,
+            "commentaire_professeur": comment,
+        },
+        created_at=utcnow(),
+    )
+    db.add(msg)
+
+
+
 # Clé secrète pour la signature des SessionCode (à définir dans l'env en prod)
 SESSION_CODE_SECRET = os.getenv("SESSION_CODE_SECRET", "ceprea-session-code-dev-secret")
 
 
-from datetime import datetime, timezone
-
 def to_utc(dt: datetime) -> datetime:
     """Retourne un datetime timezone-aware en UTC (même si dt est naive)."""
+    assert isinstance(dt, datetime)
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
+
+
+def _session_duration_hours(session: SessionModel) -> float:
+    """
+    Retourne la durée d'une session en heures.
+    - Utilise session.duree_heures si disponible.
+    - Sinon, calcule via start_time/end_time.
+    """
+    assert isinstance(session, SessionModel)
+    if session.duree_heures is not None:
+        return float(session.duree_heures)
+
+    start_dt = datetime.combine(session.jour, session.start_time)
+    end_dt = datetime.combine(session.jour, session.end_time)
+    if end_dt < start_dt:
+        end_dt += timedelta(days=1)
+    return max((end_dt - start_dt).total_seconds() / 3600, 0.0)
+
+
+def _format_time(t: time) -> str:
+    assert t is None or isinstance(t, time)
+    return t.strftime("%H:%M") if t else "-"
+
+
+def _format_hours(value: Optional[float]) -> str:
+    assert value is None or isinstance(value, (int, float))
+    if value is None:
+        return "-"
+    text = f"{value:.2f}"
+    return text.rstrip("0").rstrip(".")
+
+
+def _build_ue_label(ue_code: str, ue_nom: Optional[str]) -> str:
+    assert isinstance(ue_code, str) and ue_code.strip(), "ue_code invalide"
+    return f"{ue_code} — {ue_nom}" if ue_nom else ue_code
 
 
 
@@ -252,6 +450,13 @@ async def enroll_in_ue_as_professor(
     )
 
     db.add(link)
+    _notify_secretariat_professor_ue_assign(
+        db=db,
+        professor=current_prof,
+        ue_code=payload.ue_code,
+        ue_nom=ue.nom,
+        source="professor_self",
+    )
     db.commit()
     db.refresh(link)
     return {"detail": "Association à l’UE enregistrée."}
@@ -593,6 +798,41 @@ async def list_session_presences(
 
 
 # ============================================================
+# 5bis. Enregistrement automatique des absences
+# ============================================================
+@router.post(
+    "/sessions/{session_id}/auto-absences",
+    response_model=List[PresenceOut],
+    tags=["professor"],
+)
+async def auto_record_absences(
+    session_id: str,
+    current_prof: User = Depends(require_professor),
+    db: Session = Depends(get_db),
+):
+    """
+    Enregistre automatiquement les absences pour les étudiants
+    inscrits à l'UE de la session qui n'ont pas de présence.
+    """
+    assert current_prof.role == RoleEnum.PROFESSEUR
+
+    session = db.get(SessionModel, session_id)
+    if not session:
+        raise HTTPException(status_code=404, detail="Session introuvable.")
+
+    _ensure_prof_can_access_ue(db=db, prof_matricule=current_prof.matricule, ue_code=session.ue_code)
+
+    created = auto_record_absences_for_session(db=db, session=session, notify=True)
+    if created:
+        db.commit()
+        for presence in created:
+            db.refresh(presence)
+    else:
+        db.rollback()
+    return created
+
+
+# ============================================================
 # 6. Marquage manuel de présence & mise à jour de présence
 # ============================================================
 @router.post(
@@ -646,7 +886,7 @@ async def mark_manual_presence(
 
     heures_in = payload.heures_comptees
     if heures_in is None:
-        heures_dec = session.duree_heures or Decimal("0.00")
+        heures_dec = Decimal(str(_session_duration_hours(session))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     else:
         heures_dec = Decimal(str(heures_in)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
@@ -820,6 +1060,16 @@ async def approve_justification(
     # Règle métier simple : toute absence avec justificatif approuvé passe en ABSENCE_JUSTIFIEE
     presence.status = PresenceStatusEnum.ABSENCE_JUSTIFIEE
 
+    student = db.get(User, presence.student_matricule)
+    if student:
+        _notify_student_justification_approved(
+            db=db,
+            student=student,
+            professor=current_prof,
+            presence=presence,
+            session=session,
+        )
+
     db.commit()
     db.refresh(presence)
 
@@ -833,6 +1083,7 @@ async def approve_justification(
 )
 async def reject_justification(
     justif_id: str,
+    commentaire_professeur: Optional[str] = None,
     current_prof: User = Depends(require_professor),
     db: Session = Depends(get_db),
 ):
@@ -854,6 +1105,17 @@ async def reject_justification(
 
 
     presence.status = PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE
+
+    student = db.get(User, presence.student_matricule)
+    if student:
+        _notify_student_justification_rejected(
+            db=db,
+            student=student,
+            professor=current_prof,
+            presence=presence,
+            session=session,
+            commentaire_professeur=commentaire_professeur,
+        )
 
     db.commit()
     db.refresh(presence)
@@ -936,7 +1198,7 @@ async def get_professor_stats_by_ue(
 
     for ue_code, ue_sessions in ue_sessions_map.items():
         # heures inscrites = somme duree sessions (Decimal/Numeric)
-        heures_inscrites_dec = sum((s.duree_heures or Decimal("0.00")) for s in ue_sessions)
+        heures_inscrites_dec = Decimal(str(sum(_session_duration_hours(s) for s in ue_sessions))).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
         session_ids = [s.id for s in ue_sessions]
         presences: List[Presence] = []
@@ -980,10 +1242,10 @@ async def get_professor_stats_by_ue_series(
     db: Session = Depends(get_db),
 ):
     """
-    Séries temporelles par UE (présents vs absents).
+    Séries temporelles par UE (présences/absences par statut).
 
     - granularity: "day" (default) ou "week"
-    - absents = inscrits UE - présents (PRESENT) pour chaque session
+    - absences non justifiées incluent les étudiants sans présence enregistrée
     """
     assert current_prof.role == RoleEnum.PROFESSEUR
 
@@ -1051,21 +1313,26 @@ async def get_professor_stats_by_ue_series(
     if sessions:
         session_ids = [s.id for s in sessions]
 
-        present_rows = (
-            db.query(Presence.session_id, func.count(Presence.id))
-            .filter(
-                Presence.session_id.in_(session_ids),
-                Presence.status == PresenceStatusEnum.PRESENT,
-            )
-            .group_by(Presence.session_id)
+        status_rows = (
+            db.query(Presence.session_id, Presence.status, func.count(Presence.id))
+            .filter(Presence.session_id.in_(session_ids))
+            .group_by(Presence.session_id, Presence.status)
             .all()
         )
-        present_by_session = {sid: int(count) for sid, count in present_rows}
+        counts_by_session: Dict[str, Dict[PresenceStatusEnum, int]] = {}
+        for sid, status, count in status_rows:
+            counts_by_session.setdefault(sid, {})[status] = int(count)
 
         for s in sessions:
             total = enrolled_by_ue.get(s.ue_code, 0)
-            present = present_by_session.get(s.id, 0)
-            absent = max(total - present, 0)
+            counts = counts_by_session.get(s.id, {})
+            present = counts.get(PresenceStatusEnum.PRESENT, 0)
+            excuse = counts.get(PresenceStatusEnum.EXCUSE_PARALLELE, 0)
+            abs_just = counts.get(PresenceStatusEnum.ABSENCE_JUSTIFIEE, 0)
+            abs_non = counts.get(PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE, 0)
+            recorded = present + excuse + abs_just + abs_non
+            missing = max(total - recorded, 0)
+            abs_non += missing
 
             bucket_date = s.jour
             if granularity == "week":
@@ -1079,10 +1346,17 @@ async def get_professor_stats_by_ue_series(
             by_date = series_by_ue.setdefault(s.ue_code, {})
             entry = by_date.get(bucket_date)
             if entry is None:
-                by_date[bucket_date] = {"present": present, "absent": absent}
+                by_date[bucket_date] = {
+                    "present": present,
+                    "excuse_parallele": excuse,
+                    "absence_justifiee": abs_just,
+                    "absence_non_justifiee": abs_non,
+                }
             else:
                 entry["present"] += present
-                entry["absent"] += absent
+                entry["excuse_parallele"] += excuse
+                entry["absence_justifiee"] += abs_just
+                entry["absence_non_justifiee"] += abs_non
 
     results: List[ProfessorUePresenceSeries] = []
     for ue_code in sorted(series_by_ue.keys()):
@@ -1091,7 +1365,9 @@ async def get_professor_stats_by_ue_series(
             ProfessorUePresencePoint(
                 date=point_date,
                 present=vals["present"],
-                absent=vals["absent"],
+                excuse_parallele=vals["excuse_parallele"],
+                absence_justifiee=vals["absence_justifiee"],
+                absence_non_justifiee=vals["absence_non_justifiee"],
             )
             for point_date, vals in sorted(points_map.items(), key=lambda item: item[0])
         ]

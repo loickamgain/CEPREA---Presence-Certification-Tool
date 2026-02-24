@@ -1,7 +1,9 @@
 # ============================================================
 # Standard library
 # ============================================================
+import asyncio
 import logging
+import os
 
 # ============================================================
 # Third-party libraries
@@ -19,6 +21,7 @@ from app.route.route import router as api_router
 # Database
 # ============================================================
 from app.database.database import init_db
+from app.core.auto_absences import auto_absence_loop
 
 
 # =========================
@@ -50,11 +53,14 @@ origins = [
     "http://localhost:5173",   # Vite
     "http://127.0.0.1:5173",
     "http://localhost:19006",  # Expo mobile
-    "http://localhost:19000"
-    "http://localhost:3000",
+    "http://localhost:19000",
     "http://localhost:4173",
     "http://127.0.0.1:4173",
 ]
+
+AUTO_INIT_DB = os.getenv("AUTO_INIT_DB", "true").lower() in ("1", "true", "yes")
+AUTO_ABSENCE_ENABLED = os.getenv("AUTO_ABSENCE_ENABLED", "true").lower() in ("1", "true", "yes")
+AUTO_ABSENCE_INTERVAL_SECONDS = int(os.getenv("AUTO_ABSENCE_INTERVAL_SECONDS", "300"))
 
 app.add_middleware(
     CORSMiddleware,
@@ -77,11 +83,20 @@ def startup_event():
     """
     logging.info("Démarrage de l'API CEPREA...")  # ← LOG AJOUTÉ
 
-    try:
-        init_db()
-        logging.info("Tables SQL créées / vérifiées.")
-    except Exception as e:
-        logging.error(f"Erreur lors de db_init: {e}")
+    if AUTO_INIT_DB:
+        try:
+            init_db()
+            logging.info("Tables SQL créées / vérifiées.")
+        except Exception as e:
+            logging.error(f"Erreur lors de db_init: {e}")
+    else:
+        logging.info("AUTO_INIT_DB désactivé (migrations attendues).")
+
+    if AUTO_ABSENCE_ENABLED:
+        asyncio.create_task(auto_absence_loop(AUTO_ABSENCE_INTERVAL_SECONDS))
+        logging.info("Auto-absence activée (intervalle: %ss).", AUTO_ABSENCE_INTERVAL_SECONDS)
+    else:
+        logging.info("AUTO_ABSENCE désactivé.")
 
     logging.info("L'API CEPREA est opérationnelle !")  # ← LOG AJOUTÉ
 

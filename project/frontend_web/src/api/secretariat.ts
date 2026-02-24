@@ -126,11 +126,44 @@ export type GlobalBlocStats = {
   heures_abs_non_justifiees: DecimalLike;
 };
 
+export type GlobalProfessorStats = {
+  prof_matricule: string;
+  prof_nom?: string | null;
+  prof_prenom?: string | null;
+  heures_inscrites: DecimalLike;
+  heures_suivies: DecimalLike;
+  heures_excusees_parallele: DecimalLike;
+  heures_abs_justifiees: DecimalLike;
+  heures_abs_non_justifiees: DecimalLike;
+};
+
 export type StudentUeStatsForSecretariat = {
   student_matricule: string;
   ue_code: string;
   ue_intitule?: string | null;
   bloc?: string | null;
+  heures_inscrites: DecimalLike;
+  heures_suivies: DecimalLike;
+  heures_excusees_parallele: DecimalLike;
+  heures_abs_justifiees: DecimalLike;
+  heures_abs_non_justifiees: DecimalLike;
+};
+
+export type StudentProfessorStatsForSecretariat = {
+  student_matricule: string;
+  prof_matricule: string;
+  prof_nom?: string | null;
+  prof_prenom?: string | null;
+  heures_inscrites: DecimalLike;
+  heures_suivies: DecimalLike;
+  heures_excusees_parallele: DecimalLike;
+  heures_abs_justifiees: DecimalLike;
+  heures_abs_non_justifiees: DecimalLike;
+};
+
+export type StudentBlocStatsForSecretariat = {
+  student_matricule: string;
+  bloc: string;
   heures_inscrites: DecimalLike;
   heures_suivies: DecimalLike;
   heures_excusees_parallele: DecimalLike;
@@ -215,6 +248,12 @@ export async function secretariatListSessions(params?: {
   return data;
 }
 
+export async function secretariatCountSessions(): Promise<{ count: number }> {
+  const { data } = await http.get<{ count: number }>("/secretariat/sessions/count");
+  console.assert(typeof data?.count === "number", "[secretariatCountSessions] count manquant");
+  return data;
+}
+
 export async function secretariatGetSession(session_id: string): Promise<SessionOut> {
   assertNonEmptyString(session_id, "session_id");
   const { data } = await http.get<SessionOut>(`/secretariat/sessions/${encodeURIComponent(session_id)}`);
@@ -292,6 +331,19 @@ export async function secretariatReportGlobalByBloc(params: { start: Date | stri
   return data;
 }
 
+export async function secretariatReportGlobalByProfessor(params: { start: Date | string; end: Date | string; heure_min?: TimeLike | null; heure_max?: TimeLike | null; }): Promise<GlobalProfessorStats[]> {
+  const { data } = await http.post<GlobalProfessorStats[]>("/secretariat/reports/global/by-professor", null, {
+    params: {
+      start: toIsoOrUndefined(params.start),
+      end: toIsoOrUndefined(params.end),
+      heure_min: params.heure_min ?? undefined,
+      heure_max: params.heure_max ?? undefined,
+    },
+  });
+  assertArray(data, "secretariatReportGlobalByProfessor.data");
+  return data;
+}
+
 export async function secretariatExportGlobalCsv(params: { start: Date | string; end: Date | string; heure_min?: TimeLike | null; heure_max?: TimeLike | null; }): Promise<Blob> {
   const res = await http.post("/secretariat/reports/global/export/csv", null, {
     params: {
@@ -332,6 +384,34 @@ export async function secretariatReportStudentByUe(student_matricule: string, pa
   return data;
 }
 
+export async function secretariatReportStudentByProfessor(student_matricule: string, params: { start: Date | string; end: Date | string; heure_min?: TimeLike | null; heure_max?: TimeLike | null; }): Promise<StudentProfessorStatsForSecretariat[]> {
+  assertNonEmptyString(student_matricule, "student_matricule");
+  const { data } = await http.post<StudentProfessorStatsForSecretariat[]>(`/secretariat/reports/student/${encodeURIComponent(student_matricule)}/by-professor`, null, {
+    params: {
+      start: toIsoOrUndefined(params.start),
+      end: toIsoOrUndefined(params.end),
+      heure_min: params.heure_min ?? undefined,
+      heure_max: params.heure_max ?? undefined,
+    },
+  });
+  assertArray(data, "secretariatReportStudentByProfessor.data");
+  return data;
+}
+
+export async function secretariatReportStudentByBloc(student_matricule: string, params: { start: Date | string; end: Date | string; heure_min?: TimeLike | null; heure_max?: TimeLike | null; }): Promise<StudentBlocStatsForSecretariat[]> {
+  assertNonEmptyString(student_matricule, "student_matricule");
+  const { data } = await http.post<StudentBlocStatsForSecretariat[]>(`/secretariat/reports/student/${encodeURIComponent(student_matricule)}/by-bloc`, null, {
+    params: {
+      start: toIsoOrUndefined(params.start),
+      end: toIsoOrUndefined(params.end),
+      heure_min: params.heure_min ?? undefined,
+      heure_max: params.heure_max ?? undefined,
+    },
+  });
+  assertArray(data, "secretariatReportStudentByBloc.data");
+  return data;
+}
+
 export async function secretariatExportStudentCsv(student_matricule: string, params: { start: Date | string; end: Date | string; heure_min?: TimeLike | null; heure_max?: TimeLike | null; }): Promise<Blob> {
   assertNonEmptyString(student_matricule, "student_matricule");
   const res = await http.post(`/secretariat/reports/student/${encodeURIComponent(student_matricule)}/export/csv`, null, {
@@ -346,3 +426,24 @@ export async function secretariatExportStudentCsv(student_matricule: string, par
   return res.data as Blob;
 }
 
+export async function secretariatListReportsHistory(params?: {
+  scope?: string | null;
+  student_matricule?: string | null;
+  start?: Date | string | null;
+  end?: Date | string | null;
+  limit?: number | null;
+  offset?: number | null;
+}): Promise<ReportOut[]> {
+  const { data } = await http.get<ReportOut[]>("/secretariat/reports/history", {
+    params: {
+      scope: params?.scope ?? undefined,
+      student_matricule: params?.student_matricule ?? undefined,
+      start: toIsoOrUndefined(params?.start ?? undefined),
+      end: toIsoOrUndefined(params?.end ?? undefined),
+      limit: params?.limit ?? undefined,
+      offset: params?.offset ?? undefined,
+    },
+  });
+  assertArray(data, "secretariatListReportsHistory.data");
+  return data;
+}

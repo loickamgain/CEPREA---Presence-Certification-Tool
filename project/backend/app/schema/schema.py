@@ -415,7 +415,9 @@ class StudentUePresencePoint(BaseModel):
     """
     date: date
     present: int
-    absent: int
+    excuse_parallele: int
+    absence_justifiee: int
+    absence_non_justifiee: int
 
 
 class StudentUePresenceSeries(BaseModel):
@@ -507,6 +509,57 @@ class StudentUeStatsForSecretariat(BaseModel):
     heures_abs_justifiees: Decimal
     heures_abs_non_justifiees: Decimal
 
+
+class StudentProfessorStatsForSecretariat(BaseModel):
+    """
+    Statistiques détaillées par professeur pour un étudiant donné (vue secrétariat).
+    """
+    student_matricule: str
+    prof_matricule: str
+    prof_nom: Optional[str] = None
+    prof_prenom: Optional[str] = None
+
+    heures_inscrites: Decimal
+    heures_suivies: Decimal
+    heures_excusees_parallele: Decimal
+    heures_abs_justifiees: Decimal
+    heures_abs_non_justifiees: Decimal
+
+
+class StudentBlocStatsForSecretariat(BaseModel):
+    """
+    Statistiques détaillées par bloc pour un étudiant donné (vue secrétariat).
+    """
+    student_matricule: str
+    bloc: str
+
+    heures_inscrites: Decimal
+    heures_suivies: Decimal
+    heures_excusees_parallele: Decimal
+    heures_abs_justifiees: Decimal
+    heures_abs_non_justifiees: Decimal
+
+
+class MessageOut(BaseModel):
+    """
+    Message dans la boîte de réception utilisateur.
+    """
+    id: str
+    recipient_matricule: str
+    sender_matricule: Optional[str] = None
+    message_type: str
+    title: str
+    body: str
+    metadata: Optional[Dict[str, Any]] = Field(
+        default=None,
+        validation_alias="metadata_",
+        serialization_alias="metadata",
+    )
+    created_at: datetime
+    read_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
 # ============================================================
 # Modèles Pydantic spécifiques au module professeur
 # ============================================================
@@ -572,7 +625,9 @@ class ProfessorUePresencePoint(BaseModel):
     """
     date: date
     present: int
-    absent: int
+    excuse_parallele: int
+    absence_justifiee: int
+    absence_non_justifiee: int
 
 
 class ProfessorUePresenceSeries(BaseModel):

@@ -13,6 +13,8 @@ from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from datetime import datetime
+from typing import Optional
 
 from app.core.security import (
     create_access_token,
@@ -20,8 +22,9 @@ from app.core.security import (
     get_password_hash,
 )
 from app.core.deps import get_current_active_user
+from app.core.security import get_current_user
 from app.database.database import get_db
-from app.schema.models import User, UserStatusEnum, RoleEnum
+from app.schema.models import Message, RoleEnum, User, UserStatusEnum, utcnow
 from app.schema.schema import UserOut, UserRegister, UserPhotoUpdate
 from app.core.identity import (
     normalize_nom_for_db,
@@ -51,6 +54,47 @@ class LoginResponse(BaseModel):
     dashboard_path: str
     matricule: str
     email: str
+    status: UserStatusEnum
+
+
+def _notify_role_users(
+    *,
+    db: Session,
+    role: RoleEnum,
+    message_type: str,
+    title: str,
+    body: str,
+    metadata: Optional[dict] = None,
+    sender_matricule: Optional[str] = None,
+) -> None:
+    assert isinstance(db, Session)
+    assert isinstance(role, RoleEnum)
+    assert isinstance(message_type, str) and message_type.strip()
+    assert isinstance(title, str) and title.strip()
+    assert isinstance(body, str) and body.strip()
+    recipients = db.query(User).filter(User.role == role).all()
+    if not recipients:
+        return
+    for user in recipients:
+        msg = Message(
+            recipient_matricule=user.matricule,
+            sender_matricule=sender_matricule,
+            message_type=message_type,
+            title=title,
+            body=body,
+            metadata_=metadata or None,
+            created_at=utcnow(),
+        )
+        db.add(msg)
+
+
+def _format_dt(dt: Optional[datetime]) -> str:
+    if not dt:
+        return "-"
+    try:
+        return dt.isoformat(timespec="minutes")
+    except TypeError:
+        return dt.isoformat()
 
 
 # =====================================================
@@ -207,6 +251,48 @@ async def register_user(
             assert user.created_at is not None
             assert user.updated_at is not None
 
+            full_name = f"{user.prenom} {user.nom}"
+            request_date = _format_dt(user.created_at)
+            admin_body = (
+                "Nouvelle demande d’inscription à la plateforme\n\n"
+                "Expéditeur : Système CEPREA\n\n"
+                "Une nouvelle demande d’inscription à la plateforme CEPREA a été soumise.\n\n"
+                f"Nom : {full_name}\n"
+                f"Matricule : {user.matricule}\n"
+                f"Rôle demandé : {user.role.value}\n"
+                f"Email : {user.email}\n"
+                f"Date de la demande : {request_date}\n\n"
+                "Merci de vérifier les informations du demandeur et de mettre à jour le statut du compte.\n\n"
+                "Activer le compte\n"
+                "Refuser le compte\n\n"
+                "Cette action déterminera l’accès de l’utilisateur à la plateforme.\n\n"
+                "Action : Consulter le profil et traiter la demande\n"
+                f"Lien : /admin/users/{user.matricule}"
+            )
+
+            _notify_role_users(
+                db=db,
+                role=RoleEnum.ADMIN,
+                message_type="ACCOUNT_REQUEST_PENDING_ADMIN_ACTION",
+                title="Nouvelle demande d’inscription à CEPREA",
+                body=admin_body,
+                metadata={
+                    "user_matricule": user.matricule,
+                    "role": user.role.value,
+                    "status": user.status.value,
+                    "email": user.email,
+                    "requested_at": request_date,
+                    "cta_label": "Consulter le profil et traiter la demande",
+                    "cta_link": f"/admin/users/{user.matricule}",
+                },
+                sender_matricule=None,
+            )
+
+            try:
+                db.commit()
+            except Exception:
+                db.rollback()
+
             return user
 
         except IntegrityError:
@@ -234,7 +320,7 @@ async def login(
 
       - username = email OU matricule
       - vérifie le mot de passe
-      - vérifie que le compte est ACTIVE
+      - refuse REFUSED / SUSPENDED (PENDING autorisé)
       - renvoie :
           access_token (JWT),
           role,
@@ -265,7 +351,7 @@ async def login(
             detail="Identifiants invalides.",
         )
 
-    if user.status != UserStatusEnum.ACTIVE:
+    if user.status in {UserStatusEnum.REFUSED, UserStatusEnum.SUSPENDED}:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Compte {user.status.value}. Veuillez contacter l'administration.",
@@ -286,6 +372,7 @@ async def login(
         dashboard_path=dashboard_path,
         matricule=user.matricule,
         email=user.email,
+        status=user.status,
     )
 
 
@@ -294,9 +381,9 @@ async def login(
 # =====================================================
 
 @router.get("/me", response_model=UserOut, tags=["auth"])
-async def read_me(current_user=Depends(get_current_active_user)):
+async def read_me(current_user=Depends(get_current_user)):
     """
-    Retourne le profil de l'utilisateur actuellement authentifié (et actif).
+    Retourne le profil de l'utilisateur actuellement authentifié (quel que soit le statut).
     """
     return current_user
 
@@ -328,7 +415,7 @@ async def update_my_photo(
 
 @router.post("/logout", tags=["auth"])
 async def logout(
-    current_user: User = Depends(get_current_active_user),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Logout "stateless" pour JWT.

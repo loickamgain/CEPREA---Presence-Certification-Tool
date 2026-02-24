@@ -3,11 +3,8 @@ services:
     image: mysql:8.0
     container_name: ceprea_db
     restart: unless-stopped
-    environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: ceprea
-      MYSQL_USER: ceprea_user
-      MYSQL_PASSWORD: ceprea_pass
+    env_file:
+      - ./backend/.env.prod
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s
@@ -27,9 +24,7 @@ services:
       db:
         condition: service_healthy
     command: >
-      uvicorn app.main:app
-      --host 0.0.0.0
-      --port 8000
+      sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
 
   web:
     build:

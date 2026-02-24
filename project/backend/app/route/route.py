@@ -13,6 +13,7 @@ from fastapi import APIRouter
 # ============================================================
 from .admin import router as admin_router
 from .auth import router as auth_router
+from .messages import router as messages_router
 from .professor import router as professor_router
 from .secretariat import router as secretariat_router
 from .student import router as student_router
@@ -22,6 +23,9 @@ router = APIRouter()
 
 # Auth (login / me)
 router.include_router(auth_router, prefix="/auth", tags=["auth"])
+
+# Messages (boîte de réception)
+router.include_router(messages_router, prefix="/messages", tags=["messages"])
 
 # Étudiant
 router.include_router(student_router, prefix="/student", tags=["student"])

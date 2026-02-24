@@ -255,7 +255,7 @@ export default function Login() {
               </div>
             )}
 
-            {/* ✅ Bloc succès modifié avec affichage complet : email, matricule, mot de passe */}
+            {/* Bloc succès modifié avec affichage complet : email, matricule, mot de passe */}
             {registerMutation.isSuccess && (
               <div className="surface-soft border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700 space-y-1">
                 <p className="font-semibold">Inscription enregistrée.</p>

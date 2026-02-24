@@ -1,9 +1,10 @@
 import React, { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { secretariatReportGlobal } from "../../api/secretariat";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { secretariatListReportsHistory, secretariatReportGlobal } from "../../api/secretariat";
 import { Section } from "../../components/ui/Section";
 import { DataTable } from "../../components/ui/DataTable";
 import { FormField } from "../../components/ui/FormField";
+import { HoursBreakdownChart } from "../../components/ui/HoursCharts";
 
 export default function SecretariatReportsGlobalPage() {
   const [start, setStart] = useState("");
@@ -12,6 +13,10 @@ export default function SecretariatReportsGlobalPage() {
   const [heureMax, setHeureMax] = useState("");
 
   const mutation = useMutation({ mutationFn: secretariatReportGlobal });
+  const historyQuery = useQuery({
+    queryKey: ["secretariat", "reports", "history", "global"],
+    queryFn: () => secretariatListReportsHistory({ scope: "GLOBAL", limit: 10, offset: 0 }),
+  });
 
   const handleGenerate = () => {
     // Allow empty fields (backend treats them as optional filters).
@@ -51,18 +56,45 @@ export default function SecretariatReportsGlobalPage() {
 
       {mutation.data ? (
         <Section title="Résultat">
-          <DataTable
-            rows={[mutation.data]}
-            columns={[
-              { key: "periode_debut", label: "Début" },
-              { key: "periode_fin", label: "Fin" },
-              { key: "heures_inscrites", label: "Heures prévues" },
-              { key: "heures_suivies", label: "Heures suivies" },
-              { key: "heures_abs_non_justifiees", label: "Absences non justifiées" },
-            ]}
-          />
+          <div className="grid gap-6 lg:grid-cols-2">
+            <DataTable
+              rows={[mutation.data]}
+              columns={[
+                { key: "periode_debut", label: "Début" },
+                { key: "periode_fin", label: "Fin" },
+                { key: "heures_inscrites", label: "Heures prévues" },
+                { key: "heures_suivies", label: "Heures suivies" },
+                { key: "heures_excusees_parallele", label: "Heures excusées" },
+                { key: "heures_abs_justifiees", label: "Absences justifiées" },
+                { key: "heures_abs_non_justifiees", label: "Absences non justifiées" },
+              ]}
+            />
+            <HoursBreakdownChart
+              title="Répartition des heures"
+              data={{
+                heures_suivies: Number(mutation.data.heures_suivies ?? 0),
+                heures_excusees_parallele: Number(mutation.data.heures_excusees_parallele ?? 0),
+                heures_abs_justifiees: Number(mutation.data.heures_abs_justifiees ?? 0),
+                heures_abs_non_justifiees: Number(mutation.data.heures_abs_non_justifiees ?? 0),
+              }}
+            />
+          </div>
         </Section>
       ) : null}
+
+      <Section title="Historique récent">
+        <DataTable
+          rows={historyQuery.data ?? []}
+          empty="Aucun rapport global enregistré."
+          columns={[
+            { key: "date_generation", label: "Généré le" },
+            { key: "periode_debut", label: "Début" },
+            { key: "periode_fin", label: "Fin" },
+            { key: "heures_inscrites", label: "Heures prévues" },
+            { key: "heures_suivies", label: "Heures suivies" },
+          ]}
+        />
+      </Section>
     </div>
   );
 }

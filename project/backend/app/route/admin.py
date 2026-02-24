@@ -61,6 +61,7 @@ from app.database.database import get_db
 # Models
 # ============================================================
 from app.schema.models import (
+    Message,
     Presence,
     Report,
     RoleEnum,
@@ -68,6 +69,7 @@ from app.schema.models import (
     UE,
     User,
     UserStatusEnum,
+    utcnow,
 )
 
 # ============================================================
@@ -88,6 +90,32 @@ router = APIRouter()
 # ============================================================
 
 INSTITUTIONAL_ROLES = {RoleEnum.ETUDIANT, RoleEnum.PROFESSEUR, RoleEnum.SECRETARIAT}
+
+
+def _send_welcome_message(db: Session, user: User) -> None:
+    assert isinstance(db, Session)
+    assert isinstance(user, User)
+    assert isinstance(user.matricule, str) and user.matricule.strip()
+    assert isinstance(user.status, UserStatusEnum)
+    msg = Message(
+        recipient_matricule=user.matricule,
+        sender_matricule=None,
+        message_type="WELCOME_ACCOUNT_ACTIVATED",
+        title="Votre compte CEPREA est activé",
+        body=(
+            "Expéditeur : Système CEPREA\n\n"
+            "Bienvenue sur CEPREA – Certification de Présences aux Cours.\n\n"
+            "Votre compte a été activé avec succès. Vous pouvez désormais accéder "
+            "à la plateforme et utiliser les services correspondant à votre rôle.\n\n"
+            "Nous vous invitons à compléter votre profil et à consulter votre tableau "
+            "de bord pour commencer.\n\n"
+            "Bonne utilisation de la plateforme."
+        ),
+        metadata_={"status": user.status.value},
+        created_at=utcnow(),
+    )
+    db.add(msg)
+
 
 def _extract_first_nom_prenom(nom: str, prenom: str) -> Tuple[str, str]:
     """
@@ -329,6 +357,7 @@ async def update_user_as_admin(
     if not user:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
 
+    previous_status = user.status
     data = payload.model_dump(exclude_unset=True)
     if not data:
         return user
@@ -369,6 +398,8 @@ async def update_user_as_admin(
         user.password_hash = get_password_hash(data["password"])
 
     try:
+        if previous_status != UserStatusEnum.ACTIVE and user.status == UserStatusEnum.ACTIVE:
+            _send_welcome_message(db, user)
         db.commit()
         db.refresh(user)
         return user
@@ -403,7 +434,10 @@ async def update_user_status(
     if not user:
         raise HTTPException(status_code=404, detail="Utilisateur introuvable.")
 
+    previous_status = user.status
     user.status = payload.status
+    if previous_status != UserStatusEnum.ACTIVE and user.status == UserStatusEnum.ACTIVE:
+        _send_welcome_message(db, user)
     db.commit()
     db.refresh(user)
     return user

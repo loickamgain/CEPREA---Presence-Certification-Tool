@@ -5,6 +5,7 @@ import { http } from "./http";
  * (c'est le type que tu utilises dans AuthProvider + guards).
  */
 export type Role = "ETUDIANT" | "PROFESSEUR" | "SECRETARIAT" | "ADMIN";
+export type UserStatus = "PENDING" | "ACTIVE" | "REFUSED" | "SUSPENDED";
 
 export type LoginResponse = {
   access_token: string;
@@ -13,6 +14,7 @@ export type LoginResponse = {
   dashboard_path: string;
   matricule: string;
   email: string;
+  status: UserStatus;
 };
 
 export type MeResponse = {
@@ -21,7 +23,7 @@ export type MeResponse = {
   prenom: string;
   email: string;
   role: Role;
-  status: string;
+  status: UserStatus;
   date_naissance: string;
   photo_url?: string | null;
   created_at: string;
@@ -58,6 +60,7 @@ export async function login(identifier: string, password: string): Promise<Login
   console.assert(typeof data.access_token === "string" && data.access_token.length > 10, "[auth.login] access_token invalide");
   console.assert(typeof data.dashboard_path === "string" && data.dashboard_path.startsWith("/"), "[auth.login] dashboard_path invalide");
   console.assert(typeof data.role === "string", "[auth.login] role manquant");
+  console.assert(typeof data.status === "string", "[auth.login] status manquant");
 
   return data;
 }

@@ -13,7 +13,10 @@ export function Sidebar() {
   const { role } = useAuth();
   console.assert(!role || typeof role === "string", "[Sidebar] role invalide");
 
-  const common: NavItem[] = [{ to: PATHS.common.profile, label: "Mon profil" }];
+  const common: NavItem[] = [
+    { to: PATHS.common.inbox, label: "Boîte de réception" },
+    { to: PATHS.common.profile, label: "Mon profil" },
+  ];
 
   // Group navigation items by role for faster scanning.
   const byRole: Record<string, NavSection[]> = {
@@ -72,7 +75,7 @@ export function Sidebar() {
       {
         title: "Pilotage",
         items: [
-          { to: PATHS.secretariat.ues, label: "UE (CRUD)" },
+          { to: PATHS.secretariat.ues, label: "Liste des UEs" },
           { to: PATHS.secretariat.sessions, label: "Sessions" },
           { to: PATHS.secretariat.presences, label: "Présences" },
         ],
@@ -80,10 +83,7 @@ export function Sidebar() {
       {
         title: "Rapports",
         items: [
-          { to: PATHS.secretariat.reportsGlobal, label: "Rapport global" },
-          { to: PATHS.secretariat.reportsGlobalByUe, label: "Rapport par UE" },
-          { to: PATHS.secretariat.reportsGlobalByBloc, label: "Rapport par bloc" },
-          { to: PATHS.secretariat.reportsStudent, label: "Rapport étudiant" },
+          { to: PATHS.secretariat.reports, label: "Rapports" },
         ],
       },
       { title: "Compte", items: common },

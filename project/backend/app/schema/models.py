@@ -104,6 +104,7 @@ class User(Base):
     teacher_ues = relationship("TeacherUE", back_populates="teacher")
     presences = relationship("Presence", back_populates="student", foreign_keys="Presence.student_matricule")
     reports_generated = relationship("Report", back_populates="generated_by_user", foreign_keys="Report.generated_by")
+    messages_received = relationship("Message", back_populates="recipient", foreign_keys="Message.recipient_matricule")
 
 # =========================
 # TABLE ues
@@ -350,4 +351,34 @@ class Report(Base):
         Index("ix_reports_ue", "ue_code"),
         Index("ix_reports_period", "periode_debut", "periode_fin"),
         Index("ix_reports_generated_by", "generated_by"),
+    )
+
+
+# =========================
+# TABLE messages (boîte de réception)
+# =========================
+
+class Message(Base):
+    __tablename__ = "messages"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
+
+    recipient_matricule: Mapped[str] = mapped_column(String(30), ForeignKey("users.matricule", ondelete="CASCADE"), nullable=False)
+    sender_matricule: Mapped[Optional[str]] = mapped_column(String(30), ForeignKey("users.matricule", ondelete="SET NULL"), nullable=True)
+
+    message_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    title: Mapped[str] = mapped_column(String(255), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    metadata_: Mapped[Optional[Dict[str, Any]]] = mapped_column("metadata", JSON, nullable=True)
+
+    created_at = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    read_at = mapped_column(DateTime(timezone=True), nullable=True)
+
+    recipient = relationship("User", back_populates="messages_received", foreign_keys=[recipient_matricule])
+    sender = relationship("User", foreign_keys=[sender_matricule])
+
+    __table_args__ = (
+        Index("ix_messages_recipient", "recipient_matricule"),
+        Index("ix_messages_created_at", "created_at"),
+        Index("ix_messages_read_at", "read_at"),
     )

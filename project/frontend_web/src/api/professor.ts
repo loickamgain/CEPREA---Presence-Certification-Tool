@@ -67,7 +67,7 @@ export type UserOut = {
 export type UserSelfUpdate = {
   nom?: string | null;
   prenom?: string | null;
-  // ⚠️ côté professor.py tu refuses le changement de date_naissance (400)
+  // Attention : côté professor.py tu refuses le changement de date_naissance (400)
   // mais le schéma l'a. On le garde pour typage, mais on te recommande de ne pas l'envoyer.
   date_naissance?: ISODate | null;
 };
@@ -193,7 +193,9 @@ export type ProfessorUeStats = {
 export type ProfessorUePresencePoint = {
   date: ISODate;
   present: number;
-  absent: number;
+  excuse_parallele: number;
+  absence_justifiee: number;
+  absence_non_justifiee: number;
 };
 
 export type ProfessorUePresenceSeries = {
@@ -220,7 +222,7 @@ export async function professorGetProfile(): Promise<UserOut> {
 export async function professorUpdateProfile(payload: UserSelfUpdate): Promise<UserOut> {
   console.assert(payload && typeof payload === "object", "[professorUpdateProfile] payload requis");
 
-  // ⚠️ Dans professor.py: si date_naissance fournie != actuelle => HTTP 400.
+  // Attention : dans professor.py: si date_naissance fournie != actuelle => HTTP 400.
   // Donc on assert pour éviter d'envoyer ça par accident.
   console.assert(payload.date_naissance == null, "[professorUpdateProfile] Ne pas envoyer date_naissance (backend refuse).");
 

@@ -818,7 +818,6 @@ def import_ics_file(db: Session, ics_path: str) -> None:
     Problème :
       - cal.walk() parcourt les VEVENT dans l'ordre du fichier ICS,
         qui n'est pas forcément trié par date.
-      - ne garder que les sessions à partir de la date du jour
 
     Solution :
       1) on parcourt tous les VEVENT et on collecte les "évènements valides"
@@ -832,9 +831,6 @@ def import_ics_file(db: Session, ics_path: str) -> None:
         logger.error(f"Fichier ICS introuvable : {ics_path}")
         return
     
-    # Date "d'aujourd'hui" en fuseau Europe/Brussels
-    today_brussels = datetime.now(TZ_BRUSSELS).date()
-
     # Lecture + parsing du calendrier
     with open(ics_path, "r", encoding="utf-8", errors="replace") as f:
         cal = Calendar.from_ical(f.read())
@@ -890,15 +886,6 @@ def import_ics_file(db: Session, ics_path: str) -> None:
         end_naive = dtend_local.replace(tzinfo=None)
 
         assert end_naive > start_naive, "DTEND doit être > DTSTART"
-
-        # Filtre : on ne garde que les sessions à partir d'aujourd'hui
-        if start_naive.date() < today_brussels:
-            logger.info(
-                f"[Skip passé] Session du {start_naive.date()} ignorée "
-                f"(avant {today_brussels})"
-            )
-            skipped += 1
-            continue
 
         seconds = Decimal((end_naive - start_naive).total_seconds())
         duree_heures = (seconds / Decimal("3600")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)

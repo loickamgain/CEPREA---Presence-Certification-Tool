@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { secretariatReportStudentByUe } from "../../api/secretariat";
 import { Section } from "../../components/ui/Section";
 import { DataTable } from "../../components/ui/DataTable";
 import { FormField } from "../../components/ui/FormField";
+import { StackedHoursChart } from "../../components/ui/HoursCharts";
 
 export default function SecretariatReportsStudentByUePage() {
   const [studentMat, setStudentMat] = useState("");
@@ -20,6 +21,22 @@ export default function SecretariatReportsStudentByUePage() {
     console.assert(studentMat.trim().length > 0, "[ReportsStudentByUe] studentMat requis");
     mutation.mutate({ start, end, heure_min: heureMin || null, heure_max: heureMax || null });
   };
+
+  const chartRows = useMemo(() => {
+    const rows = mutation.data ?? [];
+    return [...rows]
+      .map((row) => ({
+        label: row.ue_code,
+        detail: row.ue_intitule ?? undefined,
+        heures_inscrites: Number(row.heures_inscrites ?? 0),
+        heures_suivies: Number(row.heures_suivies ?? 0),
+        heures_excusees_parallele: Number(row.heures_excusees_parallele ?? 0),
+        heures_abs_justifiees: Number(row.heures_abs_justifiees ?? 0),
+        heures_abs_non_justifiees: Number(row.heures_abs_non_justifiees ?? 0),
+      }))
+      .sort((a, b) => b.heures_inscrites - a.heures_inscrites)
+      .slice(0, 12);
+  }, [mutation.data]);
 
   return (
     <div className="space-y-6">
@@ -57,16 +74,21 @@ export default function SecretariatReportsStudentByUePage() {
 
       {mutation.data ? (
         <Section title="Résultat">
-          <DataTable
-            rows={mutation.data}
-            columns={[
-              { key: "ue_code", label: "UE" },
-              { key: "ue_intitule", label: "Intitulé" },
-              { key: "heures_inscrites", label: "Heures prévues" },
-              { key: "heures_suivies", label: "Heures suivies" },
-              { key: "heures_abs_non_justifiees", label: "Absences non justifiées" },
-            ]}
-          />
+          <div className="space-y-6">
+            <StackedHoursChart rows={chartRows} title="Top 12 UE (étudiant)" />
+            <DataTable
+              rows={mutation.data}
+              columns={[
+                { key: "ue_code", label: "UE" },
+                { key: "ue_intitule", label: "Intitulé" },
+                { key: "heures_inscrites", label: "Heures prévues" },
+                { key: "heures_suivies", label: "Heures suivies" },
+                { key: "heures_excusees_parallele", label: "Heures excusées" },
+                { key: "heures_abs_justifiees", label: "Absences justifiées" },
+                { key: "heures_abs_non_justifiees", label: "Absences non justifiées" },
+              ]}
+            />
+          </div>
         </Section>
       ) : null}
     </div>

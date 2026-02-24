@@ -25,7 +25,7 @@ export function AppShell({
   return (
     <div className="min-h-screen bg-[color:var(--bg)]">
       <header className="sticky top-0 z-20 border-b bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-8 py-3">
+        <div className="site-container flex items-center justify-between py-4">
           <div className="flex items-center gap-4">
             <div className="avatar avatar-md">
               {user.photoUrl ? (
@@ -35,7 +35,7 @@ export function AppShell({
               )}
             </div>
             <div>
-              <h1 className="text-xl font-semibold text-primary">{title}</h1>
+              <h1 className="text-xl font-semibold text-slate-900">{title}</h1>
               {subtitle ? <p className="text-sm text-slate-500">{subtitle}</p> : null}
             </div>
           </div>

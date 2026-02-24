@@ -179,7 +179,9 @@ export type StudentUeStats = {
 export type StudentUePresencePoint = {
   date: ISODate;
   present: number;
-  absent: number;
+  excuse_parallele: number;
+  absence_justifiee: number;
+  absence_non_justifiee: number;
 };
 
 export type StudentUePresenceSeries = {

@@ -12,7 +12,7 @@ fileConfig(config.config_file_name)
 target_metadata = Base.metadata
 
 def get_url() -> str:
-    # Reprend ta convention d'env vars 
+    # Reprend la convention d'env vars 
     DB_USER = os.getenv("DB_USER", "ceprea_user")
     DB_PASSWORD = os.getenv("DB_PASSWORD", "ceprea_pass")
     DB_HOST = os.getenv("DB_HOST", "db")

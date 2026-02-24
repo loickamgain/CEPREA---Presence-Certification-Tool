@@ -12,6 +12,7 @@ import { PATHS } from "./paths";
 
 // Common
 import ProfilePage from "../pages/ProfilePage";
+import InboxPage from "../pages/common/Inbox";
 
 // Dashboards
 import StudentDashboardPage from "../pages/student/Dashboard";
@@ -47,12 +48,7 @@ import SecretariatTeacherUesPage from "../pages/secretariat/TeacherUes";
 import SecretariatSessionsPage from "../pages/secretariat/Sessions";
 import SecretariatSessionDetailPage from "../pages/secretariat/SessionDetail";
 import SecretariatPresencesPage from "../pages/secretariat/Presences";
-import SecretariatReportsGlobalPage from "../pages/secretariat/ReportsGlobal";
-import SecretariatReportsGlobalByUePage from "../pages/secretariat/ReportsGlobalByUe";
-import SecretariatReportsGlobalByBlocPage from "../pages/secretariat/ReportsGlobalByBloc";
-import SecretariatReportsGlobalExportCsvPage from "../pages/secretariat/ReportsGlobalExportCsv";
-import SecretariatReportsStudentPage from "../pages/secretariat/ReportsStudent";
-import SecretariatReportsStudentByUePage from "../pages/secretariat/ReportsStudentByUe";
+import SecretariatReportsPage from "../pages/secretariat/Reports";
 
 // Admin pages
 import AdminOverviewPage from "../pages/admin/Overview";
@@ -75,6 +71,14 @@ export const router = createBrowserRouter([
     element: (
       <RequireAuth>
         {shell(<ProfilePage />)}
+      </RequireAuth>
+    ),
+  },
+  {
+    path: PATHS.common.inbox,
+    element: (
+      <RequireAuth>
+        {shell(<InboxPage />)}
       </RequireAuth>
     ),
   },
@@ -308,10 +312,20 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: PATHS.secretariat.reports,
+    element: (
+      <RequireAuth>
+        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatReportsPage />)}</RequireRole>
+      </RequireAuth>
+    ),
+  },
+  {
     path: PATHS.secretariat.reportsGlobal,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatReportsGlobalPage />)}</RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>
+          <Navigate to={`${PATHS.secretariat.reports}?type=global`} replace />
+        </RequireRole>
       </RequireAuth>
     ),
   },
@@ -319,7 +333,9 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.reportsGlobalByUe,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatReportsGlobalByUePage />)}</RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>
+          <Navigate to={`${PATHS.secretariat.reports}?type=global-by-ue`} replace />
+        </RequireRole>
       </RequireAuth>
     ),
   },
@@ -327,7 +343,19 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.reportsGlobalByBloc,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatReportsGlobalByBlocPage />)}</RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>
+          <Navigate to={`${PATHS.secretariat.reports}?type=global-by-bloc`} replace />
+        </RequireRole>
+      </RequireAuth>
+    ),
+  },
+  {
+    path: PATHS.secretariat.reportsGlobalByProfessor,
+    element: (
+      <RequireAuth>
+        <RequireRole allowed={["SECRETARIAT"]}>
+          <Navigate to={`${PATHS.secretariat.reports}?type=global-by-professor`} replace />
+        </RequireRole>
       </RequireAuth>
     ),
   },
@@ -335,7 +363,9 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.reportsGlobalExportCsv,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatReportsGlobalExportCsvPage />)}</RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>
+          <Navigate to={`${PATHS.secretariat.reports}?type=global-export-csv`} replace />
+        </RequireRole>
       </RequireAuth>
     ),
   },
@@ -343,7 +373,9 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.reportsStudent,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatReportsStudentPage />)}</RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>
+          <Navigate to={`${PATHS.secretariat.reports}?type=student`} replace />
+        </RequireRole>
       </RequireAuth>
     ),
   },
@@ -351,7 +383,29 @@ export const router = createBrowserRouter([
     path: PATHS.secretariat.reportsStudentByUe,
     element: (
       <RequireAuth>
-        <RequireRole allowed={["SECRETARIAT"]}>{shell(<SecretariatReportsStudentByUePage />)}</RequireRole>
+        <RequireRole allowed={["SECRETARIAT"]}>
+          <Navigate to={`${PATHS.secretariat.reports}?type=student-by-ue`} replace />
+        </RequireRole>
+      </RequireAuth>
+    ),
+  },
+  {
+    path: PATHS.secretariat.reportsStudentByProfessor,
+    element: (
+      <RequireAuth>
+        <RequireRole allowed={["SECRETARIAT"]}>
+          <Navigate to={`${PATHS.secretariat.reports}?type=student-by-professor`} replace />
+        </RequireRole>
+      </RequireAuth>
+    ),
+  },
+  {
+    path: PATHS.secretariat.reportsStudentByBloc,
+    element: (
+      <RequireAuth>
+        <RequireRole allowed={["SECRETARIAT"]}>
+          <Navigate to={`${PATHS.secretariat.reports}?type=student-by-bloc`} replace />
+        </RequireRole>
       </RequireAuth>
     ),
   },

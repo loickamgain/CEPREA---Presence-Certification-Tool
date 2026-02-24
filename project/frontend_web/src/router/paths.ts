@@ -18,6 +18,7 @@ export const PATHS = {
   common: {
     profile: "/profil",
     me: "/me",
+    inbox: "/boite-reception",
   },
 
   student: {
@@ -71,13 +72,17 @@ export const PATHS = {
     presences: "/secretariat/presences",
 
     // rapports
+    reports: "/secretariat/reports",
     reportsGlobal: "/secretariat/reports/global",
     reportsGlobalByUe: "/secretariat/reports/global/by-ue",
     reportsGlobalByBloc: "/secretariat/reports/global/by-bloc",
+    reportsGlobalByProfessor: "/secretariat/reports/global/by-professor",
     reportsGlobalExportCsv: "/secretariat/reports/global/export/csv",
 
     reportsStudent: "/secretariat/reports/student",
     reportsStudentByUe: "/secretariat/reports/student/by-ue",
+    reportsStudentByProfessor: "/secretariat/reports/student/by-professor",
+    reportsStudentByBloc: "/secretariat/reports/student/by-bloc",
   },
 
   admin: {

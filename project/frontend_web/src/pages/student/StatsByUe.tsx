@@ -156,8 +156,8 @@ export default function StudentStatsByUePage() {
       </Section>
 
       <Section
-        title="Présences vs absences"
-        description="Rapport des présences (PRESENT) et absences pour la période sélectionnée."
+        title="Présences par statut"
+        description="Répartition des statuts de présence pour la période sélectionnée."
       >
         {filteredSeries.length > 0 && !hasError ? (
           <div className="grid gap-6 lg:grid-cols-2">
@@ -197,8 +197,24 @@ export default function StudentStatsByUePage() {
                         />
                         <Line
                           type="monotone"
-                          dataKey="absent"
-                          name="Absents"
+                          dataKey="excuse_parallele"
+                          name="Excusés"
+                          stroke="#f59e0b"
+                          strokeWidth={2}
+                          dot={false}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="absence_justifiee"
+                          name="Abs. justifiées"
+                          stroke="#0ea5e9"
+                          strokeWidth={2}
+                          dot={false}
+                        />
+                        <Line
+                          type="monotone"
+                          dataKey="absence_non_justifiee"
+                          name="Abs. non justifiées"
                           stroke="#ef4444"
                           strokeWidth={2}
                           dot={false}
@@ -262,14 +278,18 @@ function PresenceTooltip({
 }) {
   if (!active || !payload || payload.length === 0) return null;
   const present = Number(payload.find((item) => item.dataKey === "present")?.value ?? 0);
-  const absent = Number(payload.find((item) => item.dataKey === "absent")?.value ?? 0);
-  const total = present + absent;
+  const excuse = Number(payload.find((item) => item.dataKey === "excuse_parallele")?.value ?? 0);
+  const absJust = Number(payload.find((item) => item.dataKey === "absence_justifiee")?.value ?? 0);
+  const absNonJust = Number(payload.find((item) => item.dataKey === "absence_non_justifiee")?.value ?? 0);
+  const total = present + excuse + absJust + absNonJust;
 
   return (
     <div className="surface-card p-2 text-xs">
       <div className="text-slate-600">{formatBucketLabel(label, granularity)}</div>
       <div className="mt-1 text-slate-900">Présents: {present}</div>
-      <div className="text-slate-900">Absents: {absent}</div>
+      <div className="text-slate-900">Excusés: {excuse}</div>
+      <div className="text-slate-900">Abs. justifiées: {absJust}</div>
+      <div className="text-slate-900">Abs. non justifiées: {absNonJust}</div>
       <div className="text-slate-900">Taux présence: {formatPercent(present, total)}</div>
     </div>
   );

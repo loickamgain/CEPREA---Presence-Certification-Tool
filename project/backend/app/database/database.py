@@ -2,17 +2,12 @@
 # Standard library
 # ============================================================
 import os
-from typing import AsyncGenerator, Generator
+from typing import Generator
 
 # ============================================================
 # Third-party libraries
 # ============================================================
 from sqlalchemy import create_engine
-from sqlalchemy.ext.asyncio import (
-    AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
-)
 from sqlalchemy.orm import sessionmaker
 
 # ============================================================
@@ -40,13 +35,6 @@ DATABASE_URL_SYNC = (
     f"mysql+mysqldb://{DB_USER}:{DB_PASSWORD}"
     f"@{DB_HOST}:{DB_PORT}/{DB_NAME}"
 )
-
-# URL asynchrone : driver aiomysql
-DATABASE_URL_ASYNC = (
-    f"mysql+aiomysql://{DB_USER}:{DB_PASSWORD}"
-    f"@{DB_HOST}:{DB_PORT}/{DB_NAME}"
-)
-
 
 # =====================================================
 # MOTEUR & SESSION SYNCHRONE
@@ -80,35 +68,6 @@ def get_db() -> Generator:
 
 
 # =====================================================
-# MOTEUR & SESSION ASYNCHRONE
-# =====================================================
-
-async_engine = create_async_engine(
-    DATABASE_URL_ASYNC,
-    echo=False,
-    future=True,
-    pool_pre_ping=True,
-)
-
-AsyncSessionLocal = async_sessionmaker(
-    bind=async_engine,
-    autoflush=False,
-    autocommit=False,
-    expire_on_commit=False,
-    class_=AsyncSession,
-)
-
-
-async def get_async_db() -> AsyncGenerator[AsyncSession, None]:
-    """
-    Dépendance FastAPI pour obtenir une session asynchrone.
-    À utiliser dans des endpoints `async def` avec `Depends`.
-    """
-    async with AsyncSessionLocal() as session:
-        yield session
-
-
-# =====================================================
 # FONCTIONS D'INIT DE LA BASE
 # =====================================================
 
@@ -121,11 +80,3 @@ def init_db() -> None:
     print("Tables created for database")
 
 
-async def init_db_async() -> None:
-    """
-    Création asynchrone des tables avec async_engine.
-    """
-    async with async_engine.begin() as conn:
-        print("Creating tables in the database... ... ...")
-        await conn.run_sync(Base.metadata.create_all)
-        print("Tables created for database")
