@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { BookOpen, CheckCircle2, XCircle } from "lucide-react";
+import { normalizeApiError } from "../../api/http";
 import { studentCheckin, studentGetMyUEs, studentGetPresences, studentGetSessions } from "../../api/student";
 import { DataTable } from "../../components/ui/DataTable";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -96,6 +97,10 @@ export default function StudentSessionsPage() {
     if (!sessionCodeId.trim()) return;
     checkinMutation.mutate({ session_code_id: sessionCodeId.trim() });
   };
+
+  const checkinError = checkinMutation.error
+    ? normalizeApiError(checkinMutation.error, "Erreur lors du check-in.")
+    : null;
 
   return (
     <div className="space-y-8">
@@ -230,7 +235,9 @@ export default function StudentSessionsPage() {
         </FormField>
         <div className="mt-2 text-sm text-slate-600">
           {checkinMutation.isSuccess ? "Présence enregistrée." : null}
-          {checkinMutation.isError ? "Erreur lors du check-in." : null}
+          {checkinMutation.isError
+            ? checkinError?.detail || checkinError?.message || "Erreur lors du check-in."
+            : null}
         </div>
       </Modal>
     </div>

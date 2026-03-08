@@ -4,11 +4,11 @@ import { PATHS } from "../router/paths";
 export function dashboardPathForRole(role: Role): string {
   switch (role) {
     case "ETUDIANT":
-      return PATHS.student.sessions;
+      return PATHS.student.root;
     case "PROFESSEUR":
-      return PATHS.professor.sessions;
+      return PATHS.professor.root;
     case "SECRETARIAT":
-      return PATHS.secretariat.ues;
+      return PATHS.secretariat.root;
     case "ADMIN":
       return PATHS.admin.overview;
     default: {

@@ -237,6 +237,13 @@ export default function InboxPage() {
     },
   });
 
+  const handleSelectMessage = (row: MessageRow) => {
+    setSelectedMessage(row);
+    if (!row.read_at) {
+      markReadMutation.mutate(row.id);
+    }
+  };
+
   const rows = useMemo(() => {
     const data = messagesQuery.data ?? [];
     console.assert(Array.isArray(data), "[Inbox] messagesQuery.data doit être un tableau");
@@ -357,7 +364,7 @@ export default function InboxPage() {
                             type="button"
                             key={row.id}
                             className={`inbox-item ${isUnread ? "is-unread" : ""} ${isActive ? "is-active" : ""}`}
-                            onClick={() => setSelectedMessage(row)}
+                            onClick={() => handleSelectMessage(row)}
                             aria-pressed={isActive}
                           >
                             <div className="inbox-item-left">

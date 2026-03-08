@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel
 from sqlalchemy import func
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from datetime import datetime
 from typing import Optional
@@ -35,6 +35,7 @@ from app.core.identity import (
 
 
 router = APIRouter()
+MAX_PHOTO_URL_LENGTH = 60000
 
 
 # =====================================================
@@ -107,11 +108,11 @@ def _dashboard_path_for_role(role: RoleEnum) -> str:
     Le front peut l'utiliser pour rediriger après login.
     """
     if role == RoleEnum.ETUDIANT:
-        return "/student/sessions"
+        return "/student"
     if role == RoleEnum.PROFESSEUR:
-        return "/professor/sessions"
+        return "/professor"
     if role == RoleEnum.SECRETARIAT:
-        return "/secretariat/ues"
+        return "/secretariat"
     if role == RoleEnum.ADMIN:
         return "/admin/overview"
 
@@ -402,9 +403,35 @@ async def update_my_photo(
     Met à jour la photo de profil pour l'utilisateur courant.
     """
     if payload.photo_url is not None:
-        current_user.photo_url = payload.photo_url.strip() or None
-        db.commit()
-        db.refresh(current_user)
+        normalized = payload.photo_url.strip() or None
+
+        if normalized and normalized.startswith("data:") and len(normalized) > MAX_PHOTO_URL_LENGTH:
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Photo trop volumineuse. Réduisez la taille/qualité de l'image puis réessayez."
+                ),
+            )
+
+        current_user.photo_url = normalized
+        try:
+            db.commit()
+            db.refresh(current_user)
+        except DataError:
+            db.rollback()
+            raise HTTPException(
+                status_code=400,
+                detail=(
+                    "Photo trop volumineuse pour le stockage actuel. "
+                    "Réduisez la taille/qualité de l'image puis réessayez."
+                ),
+            )
+        except SQLAlchemyError:
+            db.rollback()
+            raise HTTPException(
+                status_code=500,
+                detail="Impossible de mettre à jour la photo pour le moment.",
+            )
 
     return current_user
 

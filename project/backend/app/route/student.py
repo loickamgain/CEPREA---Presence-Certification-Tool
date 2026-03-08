@@ -6,7 +6,7 @@ Routes liées au rôle ETUDIANT dans CEPREA.
 # ============================================================
 # Standard library
 # ============================================================
-from datetime import datetime, date, time, timedelta
+from datetime import datetime, date, time, timedelta, timezone
 import uuid
 from typing import Dict, List, Optional
 
@@ -92,6 +92,14 @@ def _session_duration_hours(session: SessionModel) -> float:
     if end_dt < start_dt:
         end_dt += timedelta(days=1)
     return max((end_dt - start_dt).total_seconds() / 3600, 0.0)
+
+
+def _to_utc(dt: datetime) -> datetime:
+    """Retourne un datetime timezone-aware en UTC (même si dt est naive)."""
+    assert isinstance(dt, datetime)
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 def _get_overlapping_sessions_for_student(
     db: Session,
@@ -327,6 +335,16 @@ def _format_hours(value: Optional[float]) -> str:
 def _build_ue_label(ue_code: str, ue_nom: Optional[str]) -> str:
     assert isinstance(ue_code, str) and ue_code.strip(), "ue_code invalide"
     return f"{ue_code} — {ue_nom}" if ue_nom else ue_code
+
+
+def _academic_year_start(now: datetime) -> datetime:
+    """
+    Retourne le 1er septembre de l'année académique en cours.
+    Exemple: si on est en février 2026 -> 2025-09-01.
+    """
+    assert isinstance(now, datetime)
+    start_year = now.year if now.month >= 9 else now.year - 1
+    return datetime(start_year, 9, 1, tzinfo=now.tzinfo)
 
 
 def _notify_professors_justification_submitted(
@@ -675,11 +693,19 @@ async def checkin_with_session_code(
 
     now = utcnow()
 
-    sc = db.get(SessionCode, payload.session_code_id)
+    code_value = payload.session_code_id.strip()
+    sc = db.get(SessionCode, code_value)
+    if not sc:
+        sc = (
+            db.query(SessionCode)
+            .filter(SessionCode.nonce == code_value)
+            .order_by(SessionCode.expires_at.desc())
+            .first()
+        )
     if not sc:
         raise HTTPException(status_code=404, detail="Code de session invalide.")
 
-    if sc.expires_at <= now:
+    if _to_utc(sc.expires_at) <= now:
         raise HTTPException(status_code=400, detail="Ce code de session a expiré.")
 
     if sc.consumed:
@@ -849,7 +875,7 @@ async def get_personal_stats(
 
     now = utcnow()
     if start is None:
-        start = datetime(now.year, 9, 1, tzinfo=now.tzinfo)
+        start = _academic_year_start(now)
     if end is None:
         end = now
 
@@ -960,7 +986,7 @@ async def get_personal_stats_by_ue(
 
     now = utcnow()
     if start is None:
-        start = datetime(now.year, 9, 1, tzinfo=now.tzinfo)
+        start = _academic_year_start(now)
     if end is None:
         end = now
 
@@ -1076,7 +1102,7 @@ async def get_personal_stats_by_ue_series(
 
     now = utcnow()
     if start is None:
-        start = datetime(now.year, 9, 1, tzinfo=now.tzinfo)
+        start = _academic_year_start(now)
     if end is None:
         end = now
 

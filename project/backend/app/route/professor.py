@@ -300,6 +300,16 @@ def _build_ue_label(ue_code: str, ue_nom: Optional[str]) -> str:
     return f"{ue_code} — {ue_nom}" if ue_nom else ue_code
 
 
+def _academic_year_start(now: datetime) -> datetime:
+    """
+    Retourne le 1er septembre de l'année académique en cours.
+    Exemple: si on est en février 2026 -> 2025-09-01.
+    """
+    assert isinstance(now, datetime)
+    start_year = now.year if now.month >= 9 else now.year - 1
+    return datetime(start_year, 9, 1, tzinfo=now.tzinfo)
+
+
 
 # ============================================================
 # Fonctions utilitaires de normalisation (cohérentes avec auth/student)
@@ -1147,7 +1157,7 @@ async def get_professor_stats_by_ue(
 
     now = utcnow()
     if start is None:
-        start = datetime(now.year, 9, 1, tzinfo=now.tzinfo)
+        start = _academic_year_start(now)
     if end is None:
         end = now
 
@@ -1254,7 +1264,7 @@ async def get_professor_stats_by_ue_series(
 
     now = utcnow()
     if start is None:
-        start = datetime(now.year, 9, 1, tzinfo=now.tzinfo)
+        start = _academic_year_start(now)
     if end is None:
         end = now
 

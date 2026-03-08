@@ -1,4 +1,8 @@
-import axios from "axios";
+import {
+  initApiClient,
+  normalizeApiError,
+  setAuthToken as setSharedAuthToken,
+} from "@shared/api/client";
 
 /**
  * Base URL API.
@@ -14,9 +18,9 @@ console.assert(
   `[http] VITE_API_BASE_URL invalide: ${String(API_BASE_URL)}`
 );
 
-export const http = axios.create({
+export const http = initApiClient({
   baseURL: API_BASE_URL,
-  timeout: 15000,
+  timeoutMs: 15000,
 });
 
 /**
@@ -24,9 +28,9 @@ export const http = axios.create({
  * Appelé par AuthProvider à chaque changement de token.
  */
 export function setAuthToken(token?: string | null) {
-  if (token) {
-    http.defaults.headers.common.Authorization = `Bearer ${token}`;
-  } else {
-    delete http.defaults.headers.common.Authorization;
-  }
+  setSharedAuthToken(token);
 }
+
+export { normalizeApiError };
+
+

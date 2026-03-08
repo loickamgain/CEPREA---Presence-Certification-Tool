@@ -64,7 +64,7 @@ export function HoursBreakdownChart({
               ))}
             </Pie>
             <Tooltip
-              formatter={(value: number) => [Number(value ?? 0).toFixed(2), "heures"]}
+              formatter={(value?: number | string) => [Number(value ?? 0).toFixed(2), "heures"]}
               contentStyle={{ borderRadius: 10 }}
             />
             <Legend verticalAlign="bottom" height={36} />

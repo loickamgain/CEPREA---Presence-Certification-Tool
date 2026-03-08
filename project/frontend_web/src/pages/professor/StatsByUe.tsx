@@ -265,7 +265,7 @@ function PresenceTooltip({
   granularity,
 }: {
   active?: boolean;
-  payload?: Array<{ dataKey?: string; value?: number }>;
+  payload?: ReadonlyArray<{ dataKey?: string; value?: number }>;
   label: string;
   granularity: "day" | "week" | "month" | "academic_year";
 }) {

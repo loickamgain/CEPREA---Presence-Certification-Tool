@@ -97,7 +97,7 @@ class UserPhotoUpdate(BaseModel):
     """
     Mise à jour de la photo de profil (URL ou data URL).
     """
-    photo_url: Optional[str] = None
+    photo_url: Optional[str] = Field(default=None, max_length=60000)
 
 # =====================================================
 # UEd
@@ -433,8 +433,9 @@ class SessionCheckinRequest(BaseModel):
     Payload pour l'enregistrement de présence via un code de session.
 
     Hypothèse simplifiée :
-      - le champ `session_code_id` correspond à l'ID du SessionCode (UUID),
-        tel que décodé depuis le QR-code ou le code alphanumérique.
+      - le champ `session_code_id` correspond soit :
+          * à l'ID du SessionCode (UUID), tel que décodé depuis le QR-code,
+          * au code alphanumérique affiché (nonce) saisi manuellement.
     En production, on pourrait encapsuler nonce + signature dans une chaîne
     plus complexe, et ajouter une vérification cryptographique.
     """

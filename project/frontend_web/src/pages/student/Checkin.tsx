@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { normalizeApiError } from "../../api/http";
 import { studentCheckin, studentGetSessions } from "../../api/student";
 import { Section } from "../../components/ui/Section";
 import { DataTable } from "../../components/ui/DataTable";
@@ -86,6 +87,10 @@ export default function StudentCheckinPage() {
     checkinMutation.mutate({ session_code_id: sessionCodeId });
   };
 
+  const checkinError = checkinMutation.error
+    ? normalizeApiError(checkinMutation.error, "Erreur lors du check-in.")
+    : null;
+
   return (
     <div className="space-y-6">
       <Section
@@ -171,7 +176,9 @@ export default function StudentCheckinPage() {
           </FormField>
           <div className="mt-2 text-sm text-slate-600">
             {checkinMutation.isSuccess ? "Présence enregistrée." : null}
-            {checkinMutation.isError ? "Erreur lors du check-in." : null}
+            {checkinMutation.isError
+              ? checkinError?.detail || checkinError?.message || "Erreur lors du check-in."
+              : null}
           </div>
         </Modal>
       </Section>

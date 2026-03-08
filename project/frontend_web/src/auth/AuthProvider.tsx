@@ -7,6 +7,7 @@ import React, {
 } from "react";
 import { login as apiLogin, me as apiMe, Role, MeResponse } from "../api/auth";
 import { setAuthToken } from "../api/http";
+import { createTokenService, createWebStorage } from "@shared/auth/token";
 
 /**
  * Représente l'utilisateur retourné par /api/auth/me
@@ -38,11 +39,7 @@ type AuthState = {
  */
 const AuthCtx = createContext<AuthState | null>(null);
 
-/**
- * Clés LocalStorage
- */
-const LS_TOKEN = "ceprea.token";
-const LS_ROLE = "ceprea.role";
+const tokenService = createTokenService(createWebStorage());
 
 /**
  * Vérifie qu'une string correspond bien à un Role valide
@@ -65,17 +62,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   /**
    * Token JWT (persisté)
    */
-  const [token, setToken] = useState<string | null>(() =>
-    localStorage.getItem(LS_TOKEN)
-  );
+  const [token, setToken] = useState<string | null>(null);
 
   /**
    * Rôle utilisateur (persisté mais validé)
    */
-  const [role, setRole] = useState<Role | null>(() => {
-    const raw = localStorage.getItem(LS_ROLE);
-    return isRole(raw) ? raw : null;
-  });
+  const [role, setRole] = useState<Role | null>(null);
 
   /**
    * Données utilisateur complètes (source de vérité = /me)
@@ -93,8 +85,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * → purge totale de l'état + localStorage + axios
    */
   const signOut = () => {
-    localStorage.removeItem(LS_TOKEN);
-    localStorage.removeItem(LS_ROLE);
+    void tokenService.clearToken();
+    void tokenService.clearRole();
 
     setAuthToken(null);
     setToken(null);
@@ -120,7 +112,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
    * → récupère l'utilisateur via /me
    */
   useEffect(() => {
+    let alive = true;
+
+    (async () => {
+      const storedToken = await tokenService.getToken();
+      const storedRole = await tokenService.getRole();
+
+      if (!alive) return;
+
+      setToken(storedToken);
+      setRole(isRole(storedRole) ? storedRole : null);
+    })();
+
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
     let alive = true; // évite les setState après un unmount
+
+    if (alive) setLoading(true);
 
     // Injecte (ou retire) le token dans axios
     setAuthToken(token);
@@ -153,7 +165,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
           if (isRole(me.role) && alive) {
             setRole(me.role);
-            localStorage.setItem(LS_ROLE, me.role);
+            void tokenService.setRole(me.role);
           }
         }
       } catch (error) {
@@ -201,8 +213,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
 
     // Persistance
-    localStorage.setItem(LS_TOKEN, data.access_token);
-    localStorage.setItem(LS_ROLE, data.role);
+    await tokenService.setToken(data.access_token);
+    await tokenService.setRole(data.role);
 
     // Mise à jour état
     setToken(data.access_token);
@@ -251,3 +263,6 @@ export function useAuth() {
 
   return ctx;
 }
+
+
+

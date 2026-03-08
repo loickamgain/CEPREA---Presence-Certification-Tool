@@ -59,10 +59,30 @@ services:
       - "3000:3000"
     volumes:
       - ./frontend_web:/app
+      - ../packages:/packages
       - /app/node_modules
     environment:
       - CHOKIDAR_USEPOLLING=true
       - VITE_API_BASE_URL=http://localhost:8000/api
+    depends_on:
+      - api
+
+  frontend_mobile:
+    image: node:20-alpine
+    container_name: ceprea_frontend_mobile
+    restart: unless-stopped
+    working_dir: /app
+    command: sh -c "npm ci && npm run start"
+    ports:
+      - "8081:8081"
+      - "19000:19000"
+      - "19001:19001"
+      - "19002:19002"
+    volumes:
+      - ./frontend_mobile:/app
+      - /app/node_modules
+    environment:
+      - EXPO_PUBLIC_API_BASE_URL=http://api:8000/api
     depends_on:
       - api
 
