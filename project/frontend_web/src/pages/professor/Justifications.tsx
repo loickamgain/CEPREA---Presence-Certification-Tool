@@ -16,6 +16,7 @@ const isImageDataUrl = (value?: string | null) => Boolean(value?.startsWith("dat
 
 export default function ProfessorJustificationsPage() {
   const [selected, setSelected] = useState<ProfessorJustificationOut | null>(null);
+  const [rejectReason, setRejectReason] = useState("");
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["professor", "justifications"],
@@ -44,13 +45,16 @@ export default function ProfessorJustificationsPage() {
     mutationFn: professorApproveJustification,
     onSuccess: () => {
       setSelected(null);
+      setRejectReason("");
       refetch();
     },
   });
   const rejectMutation = useMutation({
-    mutationFn: professorRejectJustification,
+    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
+      professorRejectJustification(id, reason),
     onSuccess: () => {
       setSelected(null);
+      setRejectReason("");
       refetch();
     },
   });
@@ -89,7 +93,14 @@ export default function ProfessorJustificationsPage() {
                 label: "",
                 className: "text-right",
                 render: (row) => (
-                  <Button variant="secondary" size="xs" onClick={() => setSelected(row)}>
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    onClick={() => {
+                      setSelected(row);
+                      setRejectReason("");
+                    }}
+                  >
                     Analyser
                   </Button>
                 ),
@@ -125,7 +136,10 @@ export default function ProfessorJustificationsPage() {
             ? `Session ${selected.ue_code} • ${selected.session_jour} (${selected.session_start_time} - ${selected.session_end_time})`
             : ""
         }
-        onClose={() => setSelected(null)}
+        onClose={() => {
+          setSelected(null);
+          setRejectReason("");
+        }}
         actions={(
           <>
             <Button variant="secondary" type="button" onClick={() => setSelected(null)} disabled={isBusy}>
@@ -134,8 +148,14 @@ export default function ProfessorJustificationsPage() {
             <Button
               variant="danger"
               type="button"
-              onClick={() => selected && rejectMutation.mutate(selected.id)}
-              disabled={!selected || isBusy}
+              onClick={() =>
+                selected &&
+                rejectMutation.mutate({
+                  id: selected.id,
+                  reason: rejectReason.trim(),
+                })
+              }
+              disabled={!selected || isBusy || rejectReason.trim().length === 0}
             >
               Invalider
             </Button>
@@ -199,6 +219,23 @@ export default function ProfessorJustificationsPage() {
               ) : (
                 <div className="mt-2 text-sm text-slate-500">Aucun justificatif joint.</div>
               )}
+            </div>
+            <div>
+              <label className="text-sm text-slate-500" htmlFor="reject-reason">
+                Motif du refus (obligatoire pour invalider)
+              </label>
+              <textarea
+                id="reject-reason"
+                className="mt-2 w-full rounded-md border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                rows={3}
+                maxLength={1200}
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Expliquez la raison du refus pour l'etudiant."
+              />
+              <div className="mt-1 text-xs text-slate-500">
+                {rejectReason.trim().length}/1200
+              </div>
             </div>
             <div className="text-sm text-slate-600">
               {approveMutation.isSuccess ? "Justificatif validé." : null}

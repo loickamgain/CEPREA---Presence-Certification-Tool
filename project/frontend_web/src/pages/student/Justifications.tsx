@@ -154,6 +154,16 @@ export default function StudentJustificationsPage() {
               { key: "justif_type", label: "Type" },
               { key: "intitule", label: "Intitulé" },
               { key: "date_depot", label: "Date dépôt" },
+              {
+                key: "decision_status",
+                label: "Décision",
+                render: (row) => formatDecisionStatus(row.decision_status),
+              },
+              {
+                key: "decision_comment",
+                label: "Motif du refus",
+                render: (row) => row.decision_comment || "—",
+              },
             ]}
           />
         ) : null}
@@ -227,4 +237,10 @@ function formatDateTime(value?: string | null) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
   return date.toLocaleString();
+}
+
+function formatDecisionStatus(status?: string) {
+  if (status === "APPROVED") return "Acceptée";
+  if (status === "REJECTED") return "Refusée";
+  return "En attente";
 }

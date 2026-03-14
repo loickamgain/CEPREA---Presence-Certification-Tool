@@ -107,6 +107,8 @@ export type JustificationDocumentOut = {
   fichier_ref: string;
   intitule: string;
   date_depot: ISODateTime;
+  decision_status?: "PENDING" | "APPROVED" | "REJECTED" | string;
+  decision_comment?: string | null;
 };
 
 export type ReportOut = {

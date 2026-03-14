@@ -8,6 +8,7 @@ import { Section } from "../../components/ui/Section";
 import { StatCard } from "../../components/ui/StatCard";
 import { InlineMessage } from "../../components/ui/InlineMessage";
 import { Button } from "../../components/ui/Button";
+import { QuickActionTile } from "../../components/ui/QuickActionTile";
 import { theme } from "../../theme";
 import { useApiQuery } from "../../hooks/useApiQuery";
 import { secretariatCountSessions, secretariatListUes } from "../../services/secretariatService";
@@ -34,41 +35,67 @@ export default function SecretariatDashboardScreen() {
           <InlineMessage variant="error" message="Erreur lors du chargement des données." />
         ) : null}
         <View style={styles.statsGrid}>
-          <StatCard
-            label="UE enregistrées"
-            value={uesQuery.data?.length ?? 0}
-            icon={<Ionicons name="book-outline" size={18} color={theme.colors.primary} />}
-            meta="Mise à jour instantanée"
-          />
-          <StatCard
-            label="Sessions"
-            value={sessionsCountQuery.data ?? 0}
-            icon={<Ionicons name="calendar-outline" size={18} color={theme.colors.primary} />}
-            meta="Mise à jour instantanée"
-          />
-          <StatCard
-            label="Présences"
-            value={0}
-            icon={<Ionicons name="people-outline" size={18} color={theme.colors.primary} />}
-            meta="À brancher"
-          />
-          <StatCard
-            label="Rapports"
-            value={0}
-            icon={<Ionicons name="document-text-outline" size={18} color={theme.colors.primary} />}
-            meta="À brancher"
-          />
+          <View style={styles.statCell}>
+            <StatCard
+              label="UE enregistrées"
+              value={uesQuery.data?.length ?? 0}
+              icon={<Ionicons name="book-outline" size={18} color={theme.colors.primary} />}
+              meta="Mise à jour instantanée"
+            />
+          </View>
+          <View style={styles.statCell}>
+            <StatCard
+              label="Sessions"
+              value={sessionsCountQuery.data ?? 0}
+              icon={<Ionicons name="calendar-outline" size={18} color={theme.colors.primary} />}
+              meta="Mise à jour instantanée"
+            />
+          </View>
+          <View style={styles.statCell}>
+            <StatCard
+              label="Présences"
+              value={0}
+              icon={<Ionicons name="people-outline" size={18} color={theme.colors.primary} />}
+              meta="À brancher"
+            />
+          </View>
+          <View style={styles.statCell}>
+            <StatCard
+              label="Rapports"
+              value={0}
+              icon={<Ionicons name="document-text-outline" size={18} color={theme.colors.primary} />}
+              meta="À brancher"
+            />
+          </View>
         </View>
       </Section>
 
       <Section title="Accès rapide" description="Raccourcis vers les modules clés.">
         <View style={styles.quickGrid}>
-          <Button label="UE" variant="secondary" onPress={() => navigation.navigate("SecretariatUes")} />
-          <Button label="Sessions" variant="secondary" onPress={() => navigation.navigate("SecretariatSessions")} />
-          <Button label="Rapports" variant="secondary" onPress={() => navigation.navigate("SecretariatReports")} />
-          <Button label="Présences" variant="secondary" onPress={() => navigation.navigate("SecretariatPresences")} />
-          <Button label="Affectation étudiants" variant="secondary" onPress={() => navigation.navigate("SecretariatStudentUes")} />
-          <Button label="Affectation professeurs" variant="secondary" onPress={() => navigation.navigate("SecretariatTeacherUes")} />
+          <View style={styles.quickCell}>
+            <QuickActionTile label="UE" icon="book-outline" onPress={() => navigation.navigate("SecretariatUes")} />
+          </View>
+          <View style={styles.quickCell}>
+            <QuickActionTile
+              label="Sessions"
+              icon="calendar-outline"
+              onPress={() => navigation.navigate("SecretariatSessions")}
+            />
+          </View>
+          <View style={styles.quickCell}>
+            <QuickActionTile
+              label="Présences"
+              icon="checkbox-outline"
+              onPress={() => navigation.navigate("SecretariatPresences")}
+            />
+          </View>
+          <View style={styles.quickCell}>
+            <QuickActionTile
+              label="Rapports"
+              icon="bar-chart-outline"
+              onPress={() => navigation.navigate("SecretariatReports")}
+            />
+          </View>
         </View>
       </Section>
 
@@ -82,6 +109,22 @@ export default function SecretariatDashboardScreen() {
 
 const styles = StyleSheet.create({
   info: { fontFamily: theme.typography.body, color: theme.colors.muted, fontSize: 12 },
-  statsGrid: { gap: theme.spacing.md },
-  quickGrid: { gap: theme.spacing.sm }
+  statsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: theme.spacing.md,
+    rowGap: theme.spacing.md
+  },
+  statCell: {
+    width: "47.5%"
+  },
+  quickGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: theme.spacing.md,
+    rowGap: theme.spacing.md
+  },
+  quickCell: {
+    width: "47.5%"
+  }
 });

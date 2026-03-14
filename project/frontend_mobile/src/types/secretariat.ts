@@ -13,6 +13,15 @@ export type UEOut = {
   nb_heures_tp?: DecimalLike | null;
 };
 
+export type SecretariatAssignableUser = {
+  matricule: string;
+  nom: string;
+  prenom: string;
+  email: string;
+  role: "ETUDIANT" | "PROFESSEUR" | "SECRETARIAT" | "ADMIN";
+  photo_url?: string | null;
+};
+
 export type StudentUEOut = { user_matricule: string; ue_code: string };
 export type TeacherUEOut = { user_matricule: string; ue_code: string };
 

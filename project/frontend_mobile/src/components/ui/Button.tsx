@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, ViewStyle } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, ViewStyle } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { theme } from "../../theme";
 
 type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
@@ -23,6 +24,8 @@ export function Button({
   style
 }: ButtonProps) {
   const isDisabled = disabled || loading;
+  const isRefreshButton = label.trim().toLowerCase() === "actualiser";
+  const showRefreshStyle = isRefreshButton && variant === "secondary";
 
   return (
     <Pressable
@@ -31,6 +34,7 @@ export function Button({
       style={({ pressed }) => [
         styles.base,
         styles[variant],
+        showRefreshStyle ? styles.refresh : null,
         full ? styles.full : null,
         isDisabled ? styles.disabled : null,
         pressed && !isDisabled ? styles.pressed : null,
@@ -39,6 +43,11 @@ export function Button({
     >
       {loading ? (
         <ActivityIndicator color={variant === "secondary" || variant === "ghost" ? theme.colors.text : "#fff"} />
+      ) : showRefreshStyle ? (
+        <View style={styles.refreshContent}>
+          <Ionicons name="refresh-outline" size={16} color={theme.colors.info} />
+          <Text style={[styles.label, styles.label_secondary, styles.label_refresh]}>{label}</Text>
+        </View>
       ) : (
         <Text style={[styles.label, styles[`label_${variant}`]]}>{label}</Text>
       )}
@@ -68,6 +77,17 @@ const styles = StyleSheet.create({
   ghost: {
     backgroundColor: "transparent"
   },
+  refresh: {
+    backgroundColor: "#ecfeff",
+    borderColor: "#67e8f9",
+    ...theme.shadow.sm
+  },
+  refreshContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8
+  },
   label: {
     fontFamily: theme.typography.bodySemiBold,
     fontSize: 14
@@ -76,6 +96,7 @@ const styles = StyleSheet.create({
   label_secondary: { color: theme.colors.text },
   label_danger: { color: "#fff" },
   label_ghost: { color: theme.colors.text },
+  label_refresh: { color: theme.colors.info },
   full: { alignSelf: "stretch" },
   disabled: { opacity: 0.6 },
   pressed: { transform: [{ scale: 0.98 }] }

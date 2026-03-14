@@ -358,6 +358,19 @@ export function createSecretariatApi(http: AxiosInstance) {
     return res.data as Blob;
   }
 
+  async function secretariatExportGlobalPdf(params: { start: Date | string; end: Date | string; heure_min?: TimeLike | null; heure_max?: TimeLike | null; }): Promise<Blob> {
+    const res = await http.post("/secretariat/reports/global/export/pdf", null, {
+      params: {
+        start: toIsoOrUndefined(params.start),
+        end: toIsoOrUndefined(params.end),
+        heure_min: params.heure_min ?? undefined,
+        heure_max: params.heure_max ?? undefined,
+      },
+      responseType: "blob",
+    });
+    return res.data as Blob;
+  }
+
   async function secretariatReportStudent(student_matricule: string, params: { start: Date | string; end: Date | string; heure_min?: TimeLike | null; heure_max?: TimeLike | null; }): Promise<ReportOut> {
     assertNonEmptyString(student_matricule, "student_matricule");
     const { data } = await http.post<ReportOut>(`/secretariat/reports/student/${encodeURIComponent(student_matricule)}`, null, {
@@ -427,6 +440,20 @@ export function createSecretariatApi(http: AxiosInstance) {
     return res.data as Blob;
   }
 
+  async function secretariatExportStudentPdf(student_matricule: string, params: { start: Date | string; end: Date | string; heure_min?: TimeLike | null; heure_max?: TimeLike | null; }): Promise<Blob> {
+    assertNonEmptyString(student_matricule, "student_matricule");
+    const res = await http.post(`/secretariat/reports/student/${encodeURIComponent(student_matricule)}/export/pdf`, null, {
+      params: {
+        start: toIsoOrUndefined(params.start),
+        end: toIsoOrUndefined(params.end),
+        heure_min: params.heure_min ?? undefined,
+        heure_max: params.heure_max ?? undefined,
+      },
+      responseType: "blob",
+    });
+    return res.data as Blob;
+  }
+
   async function secretariatListReportsHistory(params?: {
     scope?: string | null;
     student_matricule?: string | null;
@@ -469,11 +496,13 @@ export function createSecretariatApi(http: AxiosInstance) {
     secretariatReportGlobalByBloc,
     secretariatReportGlobalByProfessor,
     secretariatExportGlobalCsv,
+    secretariatExportGlobalPdf,
     secretariatReportStudent,
     secretariatReportStudentByUe,
     secretariatReportStudentByProfessor,
     secretariatReportStudentByBloc,
     secretariatExportStudentCsv,
+    secretariatExportStudentPdf,
     secretariatListReportsHistory,
   };
 }

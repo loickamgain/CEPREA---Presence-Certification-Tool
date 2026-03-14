@@ -10,6 +10,7 @@ import { StatCard } from "../../components/ui/StatCard";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { InlineMessage } from "../../components/ui/InlineMessage";
 import { Button } from "../../components/ui/Button";
+import { QuickActionTile } from "../../components/ui/QuickActionTile";
 import { Badge } from "../../components/ui/Badge";
 import { ListItem } from "../../components/ui/ListItem";
 import { theme } from "../../theme";
@@ -48,24 +49,30 @@ export default function StudentDashboardScreen() {
           <InlineMessage variant="error" message="Erreur lors du chargement des données." />
         ) : null}
         <View style={styles.statsGrid}>
-          <StatCard
-            label="UE suivies"
-            value={uesQuery.data?.length ?? 0}
-            icon={<Ionicons name="book-outline" size={18} color={theme.colors.primary} />}
-            meta="Mise à jour instantanée"
-          />
-          <StatCard
-            label="Sessions planifiées"
-            value={sessionsQuery.data?.length ?? 0}
-            icon={<Ionicons name="calendar-outline" size={18} color={theme.colors.primary} />}
-            meta="Mise à jour instantanée"
-          />
-          <StatCard
-            label="Présences enregistrées"
-            value={presencesQuery.data?.length ?? 0}
-            icon={<Ionicons name="checkbox-outline" size={18} color={theme.colors.primary} />}
-            meta="Mise à jour instantanée"
-          />
+          <View style={styles.statCell}>
+            <StatCard
+              label="UE suivies"
+              value={uesQuery.data?.length ?? 0}
+              icon={<Ionicons name="book-outline" size={18} color={theme.colors.primary} />}
+              meta="Mise à jour instantanée"
+            />
+          </View>
+          <View style={styles.statCell}>
+            <StatCard
+              label="Sessions planifiées"
+              value={sessionsQuery.data?.length ?? 0}
+              icon={<Ionicons name="calendar-outline" size={18} color={theme.colors.primary} />}
+              meta="Mise à jour instantanée"
+            />
+          </View>
+          <View style={styles.statCell}>
+            <StatCard
+              label="Présences enregistrées"
+              value={presencesQuery.data?.length ?? 0}
+              icon={<Ionicons name="checkbox-outline" size={18} color={theme.colors.primary} />}
+              meta="Mise à jour instantanée"
+            />
+          </View>
         </View>
       </Section>
 
@@ -90,10 +97,30 @@ export default function StudentDashboardScreen() {
 
       <Section title="Accès rapide" description="Actions essentielles pour votre suivi.">
         <View style={styles.quickGrid}>
-          <QuickLink label="Mes sessions" onPress={() => navigation.navigate("StudentSessions")} />
-          <QuickLink label="UE disponibles" onPress={() => navigation.navigate("StudentUesAvailable")} />
-          <QuickLink label="Mes UE" onPress={() => navigation.navigate("StudentUesMy")} />
-          <QuickLink label="Justificatifs" onPress={() => navigation.navigate("StudentJustifications")} />
+          <View style={styles.quickCell}>
+            <QuickActionTile label="Mes UE" icon="book-outline" onPress={() => navigation.navigate("StudentUesMy")} />
+          </View>
+          <View style={styles.quickCell}>
+            <QuickActionTile
+              label="Mes sessions"
+              icon="calendar-outline"
+              onPress={() => navigation.navigate("StudentSessions")}
+            />
+          </View>
+          <View style={styles.quickCell}>
+            <QuickActionTile
+              label="UE disponibles"
+              icon="library-outline"
+              onPress={() => navigation.navigate("StudentUesAvailable")}
+            />
+          </View>
+          <View style={styles.quickCell}>
+            <QuickActionTile
+              label="Justificatifs"
+              icon="document-text-outline"
+              onPress={() => navigation.navigate("StudentJustifications")}
+            />
+          </View>
         </View>
       </Section>
 
@@ -106,23 +133,25 @@ export default function StudentDashboardScreen() {
   );
 }
 
-function QuickLink({ label, onPress }: { label: string; onPress: () => void }) {
-  return (
-    <Button
-      label={label}
-      onPress={onPress}
-      variant="secondary"
-      style={styles.quickButton}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
   info: { fontFamily: theme.typography.body, color: theme.colors.muted, fontSize: 12 },
-  statsGrid: { gap: theme.spacing.md },
+  statsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: theme.spacing.md,
+    rowGap: theme.spacing.md
+  },
+  statCell: {
+    width: "47.5%"
+  },
   list: { gap: theme.spacing.sm },
-  quickGrid: { gap: theme.spacing.sm },
-  quickButton: {
-    justifyContent: "flex-start"
+  quickGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: theme.spacing.md,
+    rowGap: theme.spacing.md
+  },
+  quickCell: {
+    width: "47.5%"
   }
 });

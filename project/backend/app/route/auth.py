@@ -264,11 +264,9 @@ async def register_user(
                 f"Email : {user.email}\n"
                 f"Date de la demande : {request_date}\n\n"
                 "Merci de vérifier les informations du demandeur et de mettre à jour le statut du compte.\n\n"
-                "Activer le compte\n"
-                "Refuser le compte\n\n"
+                "Activer le compte ou Refuser le compte\n\n"
                 "Cette action déterminera l’accès de l’utilisateur à la plateforme.\n\n"
                 "Action : Consulter le profil et traiter la demande\n"
-                f"Lien : /admin/users/{user.matricule}"
             )
 
             _notify_role_users(
@@ -284,7 +282,6 @@ async def register_user(
                     "email": user.email,
                     "requested_at": request_date,
                     "cta_label": "Consulter le profil et traiter la demande",
-                    "cta_link": f"/admin/users/{user.matricule}",
                 },
                 sender_matricule=None,
             )
@@ -402,36 +399,42 @@ async def update_my_photo(
     """
     Met à jour la photo de profil pour l'utilisateur courant.
     """
-    if payload.photo_url is not None:
-        normalized = payload.photo_url.strip() or None
+    # Différencie explicitement:
+    # - champ absent => ne rien changer
+    # - champ présent à null => supprimer la photo
+    if "photo_url" not in payload.model_fields_set:
+        return current_user
 
-        if normalized and normalized.startswith("data:") and len(normalized) > MAX_PHOTO_URL_LENGTH:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "Photo trop volumineuse. Réduisez la taille/qualité de l'image puis réessayez."
-                ),
-            )
+    normalized = payload.photo_url.strip() if isinstance(payload.photo_url, str) else None
+    normalized = normalized or None
 
-        current_user.photo_url = normalized
-        try:
-            db.commit()
-            db.refresh(current_user)
-        except DataError:
-            db.rollback()
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    "Photo trop volumineuse pour le stockage actuel. "
-                    "Réduisez la taille/qualité de l'image puis réessayez."
-                ),
-            )
-        except SQLAlchemyError:
-            db.rollback()
-            raise HTTPException(
-                status_code=500,
-                detail="Impossible de mettre à jour la photo pour le moment.",
-            )
+    if normalized and normalized.startswith("data:") and len(normalized) > MAX_PHOTO_URL_LENGTH:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Photo trop volumineuse. Réduisez la taille/qualité de l'image puis réessayez."
+            ),
+        )
+
+    current_user.photo_url = normalized
+    try:
+        db.commit()
+        db.refresh(current_user)
+    except DataError:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Photo trop volumineuse pour le stockage actuel. "
+                "Réduisez la taille/qualité de l'image puis réessayez."
+            ),
+        )
+    except SQLAlchemyError:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="Impossible de mettre à jour la photo pour le moment.",
+        )
 
     return current_user
 

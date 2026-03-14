@@ -3,11 +3,12 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Screen } from "../../components/ui/Screen";
 import { Section } from "../../components/ui/Section";
 import { InlineMessage } from "../../components/ui/InlineMessage";
-import { TextField } from "../../components/ui/TextField";
+import { DateTimeField } from "../../components/ui/DateTimeField";
 import { LineChart } from "../../components/ui/LineChart";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
+import { StatCard } from "../../components/ui/StatCard";
 import { theme } from "../../theme";
 import { useApiQuery } from "../../hooks/useApiQuery";
 import {
@@ -25,12 +26,13 @@ const GRANULARITIES = [
 ] as const;
 
 type Granularity = (typeof GRANULARITIES)[number]["key"];
+const DEFAULT_GRANULARITY: Granularity = "day";
 
 export default function ProfessorStatsByUeScreen() {
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
-  const [granularity, setGranularity] = useState<Granularity>("day");
-  const [selectedUe, setSelectedUe] = useState("ALL");
+  const [granularity, setGranularity] = useState<Granularity | null>(DEFAULT_GRANULARITY);
+  const [selectedUe, setSelectedUe] = useState<string | null>("ALL");
 
   const uesQuery = useApiQuery(professorGetUes, []);
   const statsQuery = useApiQuery(
@@ -42,7 +44,7 @@ export default function ProfessorStatsByUeScreen() {
       professorGetStatsByUEPresenceSeries({
         start: start || null,
         end: end || null,
-        granularity
+        granularity: granularity ?? DEFAULT_GRANULARITY
       }),
     [start, end, granularity]
   );
@@ -72,31 +74,44 @@ export default function ProfessorStatsByUeScreen() {
   }, [uesQuery.data, statsQuery.data]);
 
   const filteredRows = useMemo(() => {
-    if (selectedUe === "ALL") return rows;
+    if (!selectedUe || selectedUe === "ALL") return rows;
     return rows.filter((row) => row.ue_code === selectedUe);
   }, [rows, selectedUe]);
 
   const filteredSeries = useMemo(() => {
     const series = seriesQuery.data ?? [];
-    if (selectedUe === "ALL") return series;
+    if (!selectedUe || selectedUe === "ALL") return series;
     return series.filter((serie) => serie.ue_code === selectedUe);
   }, [seriesQuery.data, selectedUe]);
+
+  const totals = useMemo(() => {
+    const planned = filteredRows.reduce((acc, row) => acc + Number(row.heures_inscrites ?? 0), 0);
+    const attended = filteredRows.reduce((acc, row) => acc + Number(row.heures_suivies ?? 0), 0);
+    return {
+      planned,
+      attended,
+      missing: Math.max(planned - attended, 0),
+      attendanceRate: formatPercent(attended, planned),
+    };
+  }, [filteredRows]);
 
   return (
     <Screen>
       <Section title="Statistiques par UE" description="Statistiques pour chaque UE que vous enseignez.">
         <View style={styles.filters}>
-          <TextField
+          <DateTimeField
             label="Début (datetime)"
             value={start}
             onChangeText={setStart}
-            placeholder="YYYY-MM-DDTHH:mm"
+            mode="datetime"
+            placeholder="Sélectionner une date et heure"
           />
-          <TextField
+          <DateTimeField
             label="Fin (datetime)"
             value={end}
             onChangeText={setEnd}
-            placeholder="YYYY-MM-DDTHH:mm"
+            mode="datetime"
+            placeholder="Sélectionner une date et heure"
           />
         </View>
 
@@ -108,7 +123,7 @@ export default function ProfessorStatsByUeScreen() {
               return (
                 <Pressable
                   key={item.key}
-                  onPress={() => setGranularity(item.key)}
+                  onPress={() => setGranularity((prev) => (prev === item.key ? null : item.key))}
                   style={[styles.chip, active ? styles.chipActive : null]}
                 >
                   <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>{item.label}</Text>
@@ -122,7 +137,7 @@ export default function ProfessorStatsByUeScreen() {
           <Text style={styles.filterLabel}>UE</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
             <Pressable
-              onPress={() => setSelectedUe("ALL")}
+              onPress={() => setSelectedUe((prev) => (prev === "ALL" ? null : "ALL"))}
               style={[styles.chip, selectedUe === "ALL" ? styles.chipActive : null]}
             >
               <Text style={[styles.chipText, selectedUe === "ALL" ? styles.chipTextActive : null]}>Toutes</Text>
@@ -132,7 +147,7 @@ export default function ProfessorStatsByUeScreen() {
               return (
                 <Pressable
                   key={ue.code}
-                  onPress={() => setSelectedUe(ue.code)}
+                  onPress={() => setSelectedUe((prev) => (prev === ue.code ? null : ue.code))}
                   style={[styles.chip, active ? styles.chipActive : null]}
                 >
                   <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>{ue.code}</Text>
@@ -147,6 +162,13 @@ export default function ProfessorStatsByUeScreen() {
         {filteredRows.length === 0 && !isLoading && !hasError ? (
           <Text style={styles.info}>Aucune UE assignée.</Text>
         ) : null}
+
+        <View style={styles.metrics}>
+          <StatCard label="Heures prévues" value={formatNumber(totals.planned)} />
+          <StatCard label="Heures suivies" value={formatNumber(totals.attended)} />
+          <StatCard label="Heures non suivies" value={formatNumber(totals.missing)} />
+          <StatCard label="Taux présence" value={totals.attendanceRate} />
+        </View>
 
         <View style={styles.rows}>
           {filteredRows.map((row) => (
@@ -246,6 +268,7 @@ const styles = StyleSheet.create({
   },
   chipTextActive: { color: theme.colors.primary },
   info: { fontFamily: theme.typography.body, fontSize: 12, color: theme.colors.muted },
+  metrics: { gap: theme.spacing.sm, marginTop: theme.spacing.sm },
   rows: { gap: theme.spacing.sm, marginTop: theme.spacing.sm },
   rowCard: { gap: 8 },
   rowHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },

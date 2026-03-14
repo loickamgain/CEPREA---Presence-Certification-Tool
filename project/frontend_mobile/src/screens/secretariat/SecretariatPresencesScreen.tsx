@@ -6,6 +6,7 @@ import { Section } from "../../components/ui/Section";
 import { InlineMessage } from "../../components/ui/InlineMessage";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { TextField } from "../../components/ui/TextField";
+import { DateTimeField } from "../../components/ui/DateTimeField";
 import { Button } from "../../components/ui/Button";
 import { ListItem } from "../../components/ui/ListItem";
 import { Badge } from "../../components/ui/Badge";
@@ -90,28 +91,52 @@ export default function SecretariatPresencesScreen() {
             control={form.control}
             name="start"
             render={({ field: { onChange, value } }) => (
-              <TextField label="Début (datetime)" value={value} onChangeText={onChange} placeholder="YYYY-MM-DDTHH:mm" />
+              <DateTimeField
+                label="Début (datetime)"
+                value={value}
+                onChangeText={onChange}
+                mode="datetime"
+                placeholder="Sélectionner une date et heure"
+              />
             )}
           />
           <Controller
             control={form.control}
             name="end"
             render={({ field: { onChange, value } }) => (
-              <TextField label="Fin (datetime)" value={value} onChangeText={onChange} placeholder="YYYY-MM-DDTHH:mm" />
+              <DateTimeField
+                label="Fin (datetime)"
+                value={value}
+                onChangeText={onChange}
+                mode="datetime"
+                placeholder="Sélectionner une date et heure"
+              />
             )}
           />
           <Controller
             control={form.control}
             name="heureMin"
             render={({ field: { onChange, value } }) => (
-              <TextField label="Heure min" value={value} onChangeText={onChange} placeholder="08:00" />
+              <DateTimeField
+                label="Heure min"
+                value={value}
+                onChangeText={onChange}
+                mode="time"
+                placeholder="Sélectionner une heure"
+              />
             )}
           />
           <Controller
             control={form.control}
             name="heureMax"
             render={({ field: { onChange, value } }) => (
-              <TextField label="Heure max" value={value} onChangeText={onChange} placeholder="18:00" />
+              <DateTimeField
+                label="Heure max"
+                value={value}
+                onChangeText={onChange}
+                mode="time"
+                placeholder="Sélectionner une heure"
+              />
             )}
           />
 

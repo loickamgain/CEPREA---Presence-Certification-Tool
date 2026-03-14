@@ -1,6 +1,11 @@
 import React, { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { secretariatExportStudentCsv, secretariatListReportsHistory, secretariatReportStudent } from "../../api/secretariat";
+import {
+  secretariatExportStudentCsv,
+  secretariatExportStudentPdf,
+  secretariatListReportsHistory,
+  secretariatReportStudent,
+} from "../../api/secretariat";
 import { downloadBlob } from "../_utils";
 import { Section } from "../../components/ui/Section";
 import { DataTable } from "../../components/ui/DataTable";
@@ -19,6 +24,13 @@ export default function SecretariatReportsStudentPage() {
     mutationFn: (args: any) => secretariatExportStudentCsv(studentMat, args),
     onSuccess: (blob) => {
       const name = `rapport_etudiant_${studentMat || "student"}_${start || "start"}_${end || "end"}.csv`;
+      downloadBlob(name, blob);
+    },
+  });
+  const exportPdfMutation = useMutation({
+    mutationFn: (args: any) => secretariatExportStudentPdf(studentMat, args),
+    onSuccess: (blob) => {
+      const name = `rapport_etudiant_${studentMat || "student"}_${start || "start"}_${end || "end"}.pdf`;
       downloadBlob(name, blob);
     },
   });
@@ -72,6 +84,20 @@ export default function SecretariatReportsStudentPage() {
             disabled={exportMutation.isPending}
           >
             {exportMutation.isPending ? "Export..." : "Télécharger CSV"}
+          </button>
+          <button
+            className="btn btn-secondary"
+            onClick={() =>
+              exportPdfMutation.mutate({
+                start,
+                end,
+                heure_min: heureMin || null,
+                heure_max: heureMax || null,
+              })
+            }
+            disabled={exportPdfMutation.isPending}
+          >
+            {exportPdfMutation.isPending ? "Export..." : "Télécharger PDF"}
           </button>
         </div>
       </Section>

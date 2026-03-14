@@ -61,6 +61,14 @@ export function ProfessorTabs() {
         }}
       />
       <Tab.Screen
+        name="ProfessorStats"
+        component={ProfessorStatsByUeScreen}
+        options={{
+          title: "Stats UE",
+          tabBarIcon: ({ color, size }) => <Ionicons name="analytics-outline" color={color} size={size} />
+        }}
+      />
+      <Tab.Screen
         name="Inbox"
         component={InboxScreen}
         options={{

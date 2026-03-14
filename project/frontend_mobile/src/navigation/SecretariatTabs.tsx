@@ -5,11 +5,10 @@ import { theme } from "../theme";
 import SecretariatDashboardScreen from "../screens/dashboards/SecretariatDashboardScreen";
 import SecretariatUesScreen from "../screens/secretariat/SecretariatUesScreen";
 import SecretariatUeDetailScreen from "../screens/secretariat/SecretariatUeDetailScreen";
-import SecretariatStudentUesScreen from "../screens/secretariat/SecretariatStudentUesScreen";
-import SecretariatTeacherUesScreen from "../screens/secretariat/SecretariatTeacherUesScreen";
 import SecretariatSessionsScreen from "../screens/secretariat/SecretariatSessionsScreen";
 import SecretariatPresencesScreen from "../screens/secretariat/SecretariatPresencesScreen";
 import SecretariatReportsScreen from "../screens/secretariat/SecretariatReportsScreen";
+import SecretariatAssignmentsScreen from "../screens/secretariat/SecretariatAssignmentsScreen";
 import InboxScreen from "../screens/common/InboxScreen";
 import ProfileScreen from "../screens/common/ProfileScreen";
 import type { SecretariatStackParamList, SecretariatTabParamList } from "../types/navigation";
@@ -29,8 +28,6 @@ function SecretariatStackNavigator() {
       <Stack.Screen name="SecretariatDashboard" component={SecretariatDashboardScreen} options={{ title: "Tableau de bord" }} />
       <Stack.Screen name="SecretariatUes" component={SecretariatUesScreen} options={{ title: "UE" }} />
       <Stack.Screen name="SecretariatUeDetail" component={SecretariatUeDetailScreen} options={{ title: "Détail UE" }} />
-      <Stack.Screen name="SecretariatStudentUes" component={SecretariatStudentUesScreen} options={{ title: "Affectation étudiants" }} />
-      <Stack.Screen name="SecretariatTeacherUes" component={SecretariatTeacherUesScreen} options={{ title: "Affectation professeurs" }} />
       <Stack.Screen name="SecretariatSessions" component={SecretariatSessionsScreen} options={{ title: "Sessions" }} />
       <Stack.Screen name="SecretariatPresences" component={SecretariatPresencesScreen} options={{ title: "Présences" }} />
       <Stack.Screen name="SecretariatReports" component={SecretariatReportsScreen} options={{ title: "Rapports" }} />
@@ -62,6 +59,14 @@ export function SecretariatTabs() {
         options={{
           title: "Inbox",
           tabBarIcon: ({ color, size }) => <Ionicons name="mail-outline" color={color} size={size} />
+        }}
+      />
+      <Tab.Screen
+        name="SecretariatAssignments"
+        component={SecretariatAssignmentsScreen}
+        options={{
+          title: "Affectations",
+          tabBarIcon: ({ color, size }) => <Ionicons name="link-outline" color={color} size={size} />
         }}
       />
       <Tab.Screen

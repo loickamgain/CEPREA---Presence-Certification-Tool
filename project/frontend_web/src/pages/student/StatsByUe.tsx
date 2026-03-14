@@ -83,6 +83,18 @@ export default function StudentStatsByUePage() {
     return series.filter((serie) => serie.ue_code === selectedUe);
   }, [seriesQuery.data, selectedUe]);
 
+  const totals = useMemo(() => {
+    const planned = filteredRows.reduce((acc, row) => acc + Number(row.heures_inscrites ?? 0), 0);
+    const attended = filteredRows.reduce((acc, row) => acc + Number(row.heures_suivies ?? 0), 0);
+    const absNonJust = filteredRows.reduce((acc, row) => acc + Number(row.heures_abs_non_justifiees ?? 0), 0);
+    return {
+      planned,
+      attended,
+      absNonJust,
+      attendanceRate: formatPercent(attended, planned),
+    };
+  }, [filteredRows]);
+
   return (
     <div className="space-y-6">
       <Section title="Statistiques par UE" description="Heures suivies / absences par UE.">
@@ -129,6 +141,13 @@ export default function StudentStatsByUePage() {
               ))}
             </select>
           </FormField>
+        </div>
+
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <MetricCard label="Heures prévues" value={totals.planned.toFixed(2)} />
+          <MetricCard label="Heures suivies" value={totals.attended.toFixed(2)} />
+          <MetricCard label="Absences non justifiées" value={totals.absNonJust.toFixed(2)} />
+          <MetricCard label="Taux de présence" value={totals.attendanceRate} />
         </div>
 
         {isLoading ? <div>Chargement...</div> : null}
@@ -291,6 +310,15 @@ function PresenceTooltip({
       <div className="text-slate-900">Abs. justifiées: {absJust}</div>
       <div className="text-slate-900">Abs. non justifiées: {absNonJust}</div>
       <div className="text-slate-900">Taux présence: {formatPercent(present, total)}</div>
+    </div>
+  );
+}
+
+function MetricCard({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="surface-card p-4">
+      <div className="text-xs uppercase tracking-wide text-slate-500">{label}</div>
+      <div className="mt-2 text-2xl font-semibold text-slate-900">{value}</div>
     </div>
   );
 }

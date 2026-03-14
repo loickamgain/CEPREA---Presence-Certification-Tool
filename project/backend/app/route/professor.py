@@ -252,6 +252,63 @@ def _notify_student_justification_rejected(
     db.add(msg)
 
 
+def _notify_student_absence_recorded(
+    db: Session,
+    student: User,
+    professor: User,
+    presence: Presence,
+    session: SessionModel,
+) -> None:
+    """
+    Notifie l'étudiant lorsqu'une absence non justifiée est enregistrée/manuellement mise à jour.
+    """
+    assert isinstance(db, Session)
+    assert isinstance(student, User)
+    assert isinstance(professor, User)
+    assert isinstance(presence, Presence)
+    assert isinstance(session, SessionModel)
+
+    ue_obj = session.ue or db.get(UE, session.ue_code)
+    ue_label = _build_ue_label(session.ue_code, ue_obj.nom if ue_obj else None)
+    date_label = session.jour.isoformat()
+    start_label = _format_time(session.start_time)
+    end_label = _format_time(session.end_time)
+    heures_val = float(presence.heures_comptees) if presence.heures_comptees is not None else _session_duration_hours(session)
+    heures_label = _format_hours(heures_val)
+
+    body = (
+        f"Expediteur : {professor.prenom} {professor.nom}\n\n"
+        f"Bonjour {student.prenom},\n\n"
+        "Une absence a ete enregistree pour la seance suivante :\n\n"
+        f"UE : {ue_label}\n"
+        f"Date : {date_label}\n"
+        f"Horaire : {start_label}-{end_label}\n"
+        f"Absence enregistree : {heures_label} h\n\n"
+        "Vous pouvez soumettre une justification si le delai est encore ouvert."
+    )
+
+    msg = Message(
+        recipient_matricule=student.matricule,
+        sender_matricule=professor.matricule,
+        message_type="ABSENCE_RECORDED",
+        title="Absence enregistree - action possible",
+        body=body,
+        metadata_={
+            "student_matricule": student.matricule,
+            "presence_id": presence.id,
+            "session_id": session.id,
+            "ue_code": session.ue_code,
+            "ue_nom": ue_obj.nom if ue_obj else None,
+            "date_seance": date_label,
+            "heure_debut": start_label,
+            "heure_fin": end_label,
+            "nb_heures": heures_val,
+        },
+        created_at=utcnow(),
+    )
+    db.add(msg)
+
+
 
 # Clé secrète pour la signature des SessionCode (à définir dans l'env en prod)
 SESSION_CODE_SECRET = os.getenv("SESSION_CODE_SECRET", "ceprea-session-code-dev-secret")
@@ -645,6 +702,11 @@ async def generate_session_code(
       - qr_payload = id du SessionCode (à encoder en QR dans le front)
     """
     assert current_prof.role == RoleEnum.PROFESSEUR
+    if validity_minutes <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="validity_minutes doit être strictement positif.",
+        )
 
     session = db.get(SessionModel, session_id)
     if not session:
@@ -653,6 +715,26 @@ async def generate_session_code(
     _ensure_prof_can_access_ue(db=db, prof_matricule=current_prof.matricule, ue_code=session.ue_code)
 
     now = datetime.now(timezone.utc)
+
+    active_sc = (
+        db.query(SessionCode)
+        .filter(
+            SessionCode.session_id == session.id,
+            SessionCode.consumed.is_(False),
+            SessionCode.expires_at > now,
+        )
+        .order_by(SessionCode.expires_at.desc())
+        .first()
+    )
+    if active_sc:
+        active_expires_at = to_utc(active_sc.expires_at)
+        if active_expires_at > now:
+            return SessionCodeWithDisplay(
+                session_code=active_sc,
+                code_alphanum=active_sc.nonce,
+                qr_payload=str(active_sc.id),
+            )
+
     expires_at = now + timedelta(minutes=validity_minutes)
 
     nonce = secrets.token_urlsafe(12)  # code alphanum unique
@@ -916,6 +998,16 @@ async def mark_manual_presence(
         )
         db.add(presence)
 
+    if payload.status == PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE:
+        db.flush()
+        _notify_student_absence_recorded(
+            db=db,
+            student=student,
+            professor=current_prof,
+            presence=presence,
+            session=session,
+        )
+
     db.commit()
     db.refresh(presence)
 
@@ -953,12 +1045,26 @@ async def update_presence(
 
     session = presence.session
     _ensure_prof_can_access_ue(db=db, prof_matricule=current_prof.matricule, ue_code=session.ue_code)
+    previous_status = presence.status
 
     if payload.status is not None:
         presence.status = payload.status
     if payload.heures_comptees is not None:
         presence.heures_comptees = Decimal(str(payload.heures_comptees)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
+    if (
+        presence.status == PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE
+        and previous_status != PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE
+    ):
+        student = db.get(User, presence.student_matricule)
+        if student:
+            _notify_student_absence_recorded(
+                db=db,
+                student=student,
+                professor=current_prof,
+                presence=presence,
+                session=session,
+            )
 
     db.commit()
     db.refresh(presence)
@@ -1113,6 +1219,12 @@ async def reject_justification(
     session = presence.session
     _ensure_prof_can_access_ue(db=db, prof_matricule=current_prof.matricule, ue_code=session.ue_code)
 
+    comment_clean = (commentaire_professeur or "").strip() or None
+    if comment_clean and len(comment_clean) > 1200:
+        raise HTTPException(
+            status_code=400,
+            detail="Le motif de refus est trop long (max 1200 caractères).",
+        )
 
     presence.status = PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE
 
@@ -1124,7 +1236,7 @@ async def reject_justification(
             professor=current_prof,
             presence=presence,
             session=session,
-            commentaire_professeur=commentaire_professeur,
+            commentaire_professeur=comment_clean,
         )
 
     db.commit()

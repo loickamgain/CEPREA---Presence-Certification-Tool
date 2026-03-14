@@ -40,11 +40,13 @@ export const secretariatReportGlobalByUe = api.secretariatReportGlobalByUe;
 export const secretariatReportGlobalByBloc = api.secretariatReportGlobalByBloc;
 export const secretariatReportGlobalByProfessor = api.secretariatReportGlobalByProfessor;
 export const secretariatExportGlobalCsv = api.secretariatExportGlobalCsv;
+export const secretariatExportGlobalPdf = api.secretariatExportGlobalPdf;
 export const secretariatReportStudent = api.secretariatReportStudent;
 export const secretariatReportStudentByUe = api.secretariatReportStudentByUe;
 export const secretariatReportStudentByProfessor = api.secretariatReportStudentByProfessor;
 export const secretariatReportStudentByBloc = api.secretariatReportStudentByBloc;
 export const secretariatExportStudentCsv = api.secretariatExportStudentCsv;
+export const secretariatExportStudentPdf = api.secretariatExportStudentPdf;
 export const secretariatListReportsHistory = api.secretariatListReportsHistory;
 
 export type {

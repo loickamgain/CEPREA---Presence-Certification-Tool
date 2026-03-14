@@ -29,7 +29,7 @@ from sqlalchemy import (
     Time,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.mysql import JSON
+from sqlalchemy.dialects.mysql import JSON, LONGTEXT
 from sqlalchemy.orm import Mapped, declarative_base, mapped_column, relationship
 
 
@@ -303,7 +303,7 @@ class JustificationDocument(Base):
 
     justif_type: Mapped[JustifTypeEnum] = mapped_column(sa.Enum(JustifTypeEnum, name="justif_type_enum"), nullable=False)
     # Stocke le fichier justificatif encodé (ex: data URL/base64)
-    fichier_ref: Mapped[str] = mapped_column(Text, nullable=False)
+    fichier_ref: Mapped[str] = mapped_column(LONGTEXT, nullable=False)
     intitule: Mapped[str] = mapped_column(String(255), nullable=False)
     date_depot = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 

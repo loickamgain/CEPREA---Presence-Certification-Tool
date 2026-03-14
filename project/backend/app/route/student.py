@@ -15,7 +15,7 @@ from typing import Dict, List, Optional
 # ============================================================
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import and_, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 # ============================================================
 # Application core
@@ -57,6 +57,7 @@ from app.schema.schema import (
     JustificationDocumentCreate,
     JustificationDocumentOut,
     PresenceOut,
+    PresenceWithSession,
     ReportOut,
     SessionCheckinRequest,
     SessionOut,
@@ -72,6 +73,8 @@ from app.schema.schema import (
 
 
 router = APIRouter()
+JUSTIFICATION_DELAY_DAYS = 7
+ABSENCE_NOTIFICATION_TYPES = ("ABSENCE_AUTO_RECORDED", "ABSENCE_RECORDED")
 
 # ============================================================
 # Fonctions utilitaires de normalisation (cohérentes avec auth.py)
@@ -418,6 +421,74 @@ def _notify_professors_justification_submitted(
         )
         db.add(msg)
 
+
+def _find_absence_notification_created_at(
+    db: Session,
+    student_matricule: str,
+    presence: Presence,
+) -> Optional[datetime]:
+    """
+    Retourne la date de notification d'absence pour une présence donnée.
+    - Cherche en priorité un message explicite d'absence (session/presence match).
+    - Retourne la première notification trouvée (la plus ancienne).
+    """
+    assert isinstance(db, Session)
+    assert isinstance(student_matricule, str) and student_matricule.strip()
+    assert isinstance(presence, Presence)
+    rows = (
+        db.query(Message.created_at, Message.metadata_)
+        .filter(
+            Message.recipient_matricule == student_matricule,
+            Message.message_type.in_(ABSENCE_NOTIFICATION_TYPES),
+        )
+        .order_by(Message.created_at.asc())
+        .all()
+    )
+    for created_at, metadata in rows:
+        if not isinstance(metadata, dict):
+            continue
+        meta_presence_id = metadata.get("presence_id")
+        if isinstance(meta_presence_id, str) and meta_presence_id == presence.id:
+            return created_at
+        meta_session_id = metadata.get("session_id")
+        if isinstance(meta_session_id, str) and meta_session_id == presence.session_id:
+            return created_at
+    return None
+
+
+def _assert_justification_window_open(
+    db: Session,
+    student: User,
+    presence: Presence,
+    now: datetime,
+) -> None:
+    """
+    Règle métier:
+      - Une justification peut être déposée max 7 jours après notification d'absence.
+      - Fallback de compatibilité: si aucune notification n'est trouvée, on utilise
+        l'horodatage de la présence.
+    """
+    assert isinstance(db, Session)
+    assert isinstance(student, User)
+    assert isinstance(presence, Presence)
+    assert isinstance(now, datetime)
+    notification_at = _find_absence_notification_created_at(
+        db=db,
+        student_matricule=student.matricule,
+        presence=presence,
+    )
+    reference_at = notification_at or presence.horodatage
+    reference_at_utc = _to_utc(reference_at)
+    deadline_utc = reference_at_utc + timedelta(days=JUSTIFICATION_DELAY_DAYS)
+    if _to_utc(now) > deadline_utc:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Délai dépassé: la justification devait être soumise au plus tard le "
+                f"{deadline_utc.isoformat()} (notification d'absence le {reference_at_utc.isoformat()})."
+            ),
+        )
+
 # ============================================================
 # 1. Profil étudiant
 # ============================================================
@@ -676,6 +747,35 @@ async def list_my_presences(
     return presences
 
 
+@router.get("/absences", response_model=List[PresenceWithSession], tags=["student"])
+async def list_my_absences(
+    current_student: User = Depends(require_student),
+    db: Session = Depends(get_db),
+):
+    """
+    Liste les absences de l'étudiant avec les détails de séance,
+    triées en ordre chronologique.
+    """
+    assert current_student.role == RoleEnum.ETUDIANT
+
+    absences = (
+        db.query(Presence)
+        .options(joinedload(Presence.session))
+        .join(SessionModel, Presence.session_id == SessionModel.id)
+        .filter(
+            Presence.student_matricule == current_student.matricule,
+            Presence.status.in_(
+                [PresenceStatusEnum.ABSENCE_NON_JUSTIFIEE, PresenceStatusEnum.ABSENCE_JUSTIFIEE]
+            ),
+        )
+        .order_by(SessionModel.jour.asc(), SessionModel.start_time.asc())
+        .all()
+    )
+
+    assert isinstance(absences, list)
+    return absences
+
+
 # ============================================================
 # 4. Enregistrement de présence via SessionCode
 # ============================================================
@@ -730,6 +830,15 @@ async def checkin_with_session_code(
         )
         .first()
     )
+
+    if presence and presence.status == PresenceStatusEnum.PRESENT:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Présence déjà enregistrée pour cette séance. "
+                "Un second enregistrement n'est pas autorisé."
+            ),
+        )
 
     heures_comptees = _session_duration_hours(session)
     assert heures_comptees >= 0.0
@@ -791,6 +900,7 @@ async def create_justification(
 ):
     """Dépose un justificatif pour une présence appartenant à l'étudiant."""
     assert current_student.role == RoleEnum.ETUDIANT
+    now = utcnow()
 
     presence = db.get(Presence, payload.presence_id)
     if not presence:
@@ -801,6 +911,17 @@ async def create_justification(
             status_code=403,
             detail="Vous ne pouvez déposer un justificatif que pour vos propres présences.",
         )
+    if presence.status == PresenceStatusEnum.PRESENT:
+        raise HTTPException(
+            status_code=400,
+            detail="Une présence marquée PRESENT ne peut pas être justifiée.",
+        )
+    _assert_justification_window_open(
+        db=db,
+        student=current_student,
+        presence=presence,
+        now=now,
+    )
 
     # Asserts simples sur les champs texte (robustesse)
     assert isinstance(payload.fichier_ref, str) and payload.fichier_ref.strip(), "fichier_ref invalide"
@@ -811,7 +932,7 @@ async def create_justification(
         justif_type=payload.justif_type,
         fichier_ref=payload.fichier_ref,
         intitule=payload.intitule,
-        date_depot=utcnow(),
+        date_depot=now,
     )
 
     db.add(justif)
@@ -847,11 +968,80 @@ async def list_my_justifications(
         db.query(JustificationDocument)
         .join(Presence, JustificationDocument.presence_id == Presence.id)
         .filter(Presence.student_matricule == current_student.matricule)
+        .order_by(JustificationDocument.presence_id.asc(), JustificationDocument.date_depot.asc())
         .all()
     )
 
     assert isinstance(justifs, list)
-    return justifs
+
+    decision_rows = (
+        db.query(Message.message_type, Message.created_at, Message.metadata_)
+        .filter(
+            Message.recipient_matricule == current_student.matricule,
+            Message.message_type.in_(["JUSTIFICATION_APPROVED", "JUSTIFICATION_REJECTED"]),
+        )
+        .order_by(Message.created_at.asc())
+        .all()
+    )
+
+    messages_by_presence: Dict[str, List[tuple[datetime, str, Optional[str]]]] = {}
+    for message_type, created_at, metadata in decision_rows:
+        if not isinstance(metadata, dict):
+            continue
+        presence_id = metadata.get("presence_id")
+        if not isinstance(presence_id, str) or not presence_id.strip():
+            continue
+        comment: Optional[str] = None
+        if message_type == "JUSTIFICATION_REJECTED":
+            raw_comment = metadata.get("commentaire_professeur")
+            if isinstance(raw_comment, str):
+                cleaned = raw_comment.strip()
+                if cleaned:
+                    comment = cleaned
+        messages_by_presence.setdefault(presence_id, []).append((created_at, message_type, comment))
+
+    justifs_by_presence: Dict[str, List[JustificationDocument]] = {}
+    for justif in justifs:
+        justifs_by_presence.setdefault(justif.presence_id, []).append(justif)
+
+    decision_by_justif: Dict[str, str] = {}
+    decision_comment_by_justif: Dict[str, Optional[str]] = {}
+    for presence_id, items in justifs_by_presence.items():
+        for index, justif in enumerate(items):
+            window_start = justif.date_depot
+            window_end = items[index + 1].date_depot if index + 1 < len(items) else None
+            decision = "PENDING"
+            decision_comment: Optional[str] = None
+
+            for created_at, message_type, comment in messages_by_presence.get(presence_id, []):
+                if created_at < window_start:
+                    continue
+                if window_end is not None and created_at >= window_end:
+                    break
+                if message_type == "JUSTIFICATION_APPROVED":
+                    decision = "APPROVED"
+                    decision_comment = None
+                elif message_type == "JUSTIFICATION_REJECTED":
+                    decision = "REJECTED"
+                    decision_comment = comment
+
+            decision_by_justif[justif.id] = decision
+            decision_comment_by_justif[justif.id] = decision_comment
+
+    ordered = sorted(justifs, key=lambda j: j.date_depot, reverse=True)
+    return [
+        {
+            "id": justif.id,
+            "presence_id": justif.presence_id,
+            "justif_type": justif.justif_type,
+            "fichier_ref": justif.fichier_ref,
+            "intitule": justif.intitule,
+            "date_depot": justif.date_depot,
+            "decision_status": decision_by_justif.get(justif.id, "PENDING"),
+            "decision_comment": decision_comment_by_justif.get(justif.id),
+        }
+        for justif in ordered
+    ]
 
 
 # ============================================================

@@ -9,6 +9,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { ListItem } from "../../components/ui/ListItem";
 import { Button } from "../../components/ui/Button";
 import { TextField } from "../../components/ui/TextField";
+import { DateTimeField } from "../../components/ui/DateTimeField";
 import { Badge } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
 import { theme } from "../../theme";
@@ -28,8 +29,8 @@ export default function AdminUsersScreen() {
   const [nom, setNom] = useState("");
   const [prenom, setPrenom] = useState("");
   const [dateNaissance, setDateNaissance] = useState("");
-  const [role, setRole] = useState<Role>("ETUDIANT");
-  const [status, setStatus] = useState<UserStatus>("PENDING");
+  const [role, setRole] = useState<Role | null>("ETUDIANT");
+  const [status, setStatus] = useState<UserStatus | null>("PENDING");
   const [password, setPassword] = useState("");
   const [email, setEmail] = useState("");
   const [matricule, setMatricule] = useState("");
@@ -72,6 +73,16 @@ export default function AdminUsersScreen() {
 
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
         setCreateError("Date invalide. Format attendu: YYYY-MM-DD.");
+        return;
+      }
+
+      if (!role) {
+        setCreateError("Sélectionnez un rôle.");
+        return;
+      }
+
+      if (!status) {
+        setCreateError("Sélectionnez un statut initial.");
         return;
       }
 
@@ -127,13 +138,12 @@ export default function AdminUsersScreen() {
             <View style={styles.form}>
               <TextField label="Nom" value={nom} onChangeText={setNom} />
               <TextField label="Prénom" value={prenom} onChangeText={setPrenom} />
-              <TextField
-                label="Date de naissance (YYYY-MM-DD)"
+              <DateTimeField
+                label="Date de naissance"
                 value={dateNaissance}
                 onChangeText={setDateNaissance}
-                placeholder="2000-01-31"
-                autoCapitalize="none"
-                autoCorrect={false}
+                mode="date"
+                placeholder="Sélectionner une date"
               />
               <TextField
                 label="Mot de passe"
@@ -151,7 +161,7 @@ export default function AdminUsersScreen() {
                     return (
                       <Pressable
                         key={roleOption}
-                        onPress={() => setRole(roleOption)}
+                        onPress={() => setRole((prev) => (prev === roleOption ? null : roleOption))}
                         style={[styles.chip, active ? styles.chipActive : null]}
                       >
                         <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>{roleOption}</Text>
@@ -169,7 +179,7 @@ export default function AdminUsersScreen() {
                     return (
                       <Pressable
                         key={statusOption}
-                        onPress={() => setStatus(statusOption)}
+                        onPress={() => setStatus((prev) => (prev === statusOption ? null : statusOption))}
                         style={[styles.chip, active ? styles.chipActive : null]}
                       >
                         <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>{statusOption}</Text>
@@ -200,7 +210,9 @@ export default function AdminUsersScreen() {
                 </>
               ) : (
                 <Text style={styles.hint}>
-                  Pour {role}, email et matricule sont générés automatiquement par l'API.
+                  {role
+                    ? `Pour ${role}, email et matricule sont générés automatiquement par l'API.`
+                    : "Sélectionnez un rôle pour continuer."}
                 </Text>
               )}
 

@@ -3,6 +3,7 @@ import type {
   UEOut,
   SessionOut,
   PresenceOut,
+  PresenceWithSessionOut,
   StudentUEOut,
   JustificationDocumentOut,
   JustificationDocumentCreate,
@@ -49,6 +50,12 @@ export async function studentGetSessions(): Promise<SessionOut[]> {
 export async function studentGetPresences(): Promise<PresenceOut[]> {
   const { data } = await apiClient.get<PresenceOut[]>("/student/sessions/presences");
   assertArray<PresenceOut>(data, "studentGetPresences.data");
+  return data;
+}
+
+export async function studentGetAbsences(): Promise<PresenceWithSessionOut[]> {
+  const { data } = await apiClient.get<PresenceWithSessionOut[]>("/student/absences");
+  assertArray<PresenceWithSessionOut>(data, "studentGetAbsences.data");
   return data;
 }
 

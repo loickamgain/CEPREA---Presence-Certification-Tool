@@ -77,9 +77,17 @@ export async function professorApproveJustification(justifId: string): Promise<v
   await apiClient.post(`/professor/justifications/${encodeURIComponent(justifId)}/approve`);
 }
 
-export async function professorRejectJustification(justifId: string): Promise<void> {
+export async function professorRejectJustification(
+  justifId: string,
+  commentaireProfesseur?: string | null
+): Promise<void> {
   assert(justifId.trim().length > 0, "justifId requis");
-  await apiClient.post(`/professor/justifications/${encodeURIComponent(justifId)}/reject`);
+  const comment = commentaireProfesseur?.trim() || undefined;
+  await apiClient.post(
+    `/professor/justifications/${encodeURIComponent(justifId)}/reject`,
+    null,
+    { params: { commentaire_professeur: comment } }
+  );
 }
 
 export async function professorGetStatsByUE(params?: {

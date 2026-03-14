@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../../components/ui/Screen";
 import { Card } from "../../components/ui/Card";
 import { TextField } from "../../components/ui/TextField";
+import { DateTimeField } from "../../components/ui/DateTimeField";
 import { Button } from "../../components/ui/Button";
 import { InlineMessage } from "../../components/ui/InlineMessage";
 import { theme } from "../../theme";
@@ -24,7 +25,7 @@ type RegisterFormValues = {
   prenom: string;
   nom: string;
   dateNaissance: string;
-  role: Role;
+  role: Role | null;
   password: string;
   passwordConfirm: string;
 };
@@ -76,6 +77,11 @@ export default function LoginScreen() {
 
       if (values.password !== values.passwordConfirm) {
         registerForm.setError("passwordConfirm", { message: "Les mots de passe ne correspondent pas." });
+        return;
+      }
+
+      if (!values.role) {
+        setRegisterError("Sélectionnez un rôle.");
         return;
       }
 
@@ -197,12 +203,13 @@ export default function LoginScreen() {
                 name="dateNaissance"
                 rules={{ required: "Date de naissance requise" }}
                 render={({ field: { onChange, value }, fieldState }) => (
-                  <TextField
+                  <DateTimeField
                     label="Date de naissance"
                     value={value}
                     onChangeText={onChange}
-                    placeholder="YYYY-MM-DD"
-                    helper="Format attendu : YYYY-MM-DD"
+                    mode="date"
+                    placeholder="Sélectionner une date"
+                    helper="Utilisez le sélecteur du téléphone"
                     error={fieldState.error?.message}
                   />
                 )}
@@ -221,7 +228,7 @@ export default function LoginScreen() {
                         return (
                           <TouchableOpacity
                             style={[styles.roleChip, active ? styles.roleChipActive : null]}
-                            onPress={() => onChange(role)}
+                            onPress={() => onChange(active ? null : role)}
                           >
                             <Text style={[styles.roleChipText, active ? styles.roleChipTextActive : null]}>
                               {role}

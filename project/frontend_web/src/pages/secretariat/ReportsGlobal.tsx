@@ -1,6 +1,12 @@
 import React, { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { secretariatListReportsHistory, secretariatReportGlobal } from "../../api/secretariat";
+import {
+  secretariatExportGlobalCsv,
+  secretariatExportGlobalPdf,
+  secretariatListReportsHistory,
+  secretariatReportGlobal,
+} from "../../api/secretariat";
+import { downloadBlob } from "../_utils";
 import { Section } from "../../components/ui/Section";
 import { DataTable } from "../../components/ui/DataTable";
 import { FormField } from "../../components/ui/FormField";
@@ -13,6 +19,20 @@ export default function SecretariatReportsGlobalPage() {
   const [heureMax, setHeureMax] = useState("");
 
   const mutation = useMutation({ mutationFn: secretariatReportGlobal });
+  const exportCsvMutation = useMutation({
+    mutationFn: secretariatExportGlobalCsv,
+    onSuccess: (blob) => {
+      const name = `rapport_global_${start || "start"}_${end || "end"}.csv`;
+      downloadBlob(name, blob);
+    },
+  });
+  const exportPdfMutation = useMutation({
+    mutationFn: secretariatExportGlobalPdf,
+    onSuccess: (blob) => {
+      const name = `rapport_global_${start || "start"}_${end || "end"}.pdf`;
+      downloadBlob(name, blob);
+    },
+  });
   const historyQuery = useQuery({
     queryKey: ["secretariat", "reports", "history", "global"],
     queryFn: () => secretariatListReportsHistory({ scope: "GLOBAL", limit: 10, offset: 0 }),
@@ -48,8 +68,38 @@ export default function SecretariatReportsGlobalPage() {
           >
             {mutation.isPending ? "Génération..." : "Générer"}
           </button>
+          <button
+            className="btn btn-secondary"
+            onClick={() =>
+              exportCsvMutation.mutate({
+                start,
+                end,
+                heure_min: heureMin || null,
+                heure_max: heureMax || null,
+              })
+            }
+            disabled={exportCsvMutation.isPending}
+          >
+            {exportCsvMutation.isPending ? "Export CSV..." : "Télécharger CSV"}
+          </button>
+          <button
+            className="btn btn-secondary"
+            onClick={() =>
+              exportPdfMutation.mutate({
+                start,
+                end,
+                heure_min: heureMin || null,
+                heure_max: heureMax || null,
+              })
+            }
+            disabled={exportPdfMutation.isPending}
+          >
+            {exportPdfMutation.isPending ? "Export PDF..." : "Télécharger PDF"}
+          </button>
           <span className="text-sm text-slate-600">
-            {mutation.isError ? "Erreur lors de la génération." : null}
+            {mutation.isError || exportCsvMutation.isError || exportPdfMutation.isError
+              ? "Erreur lors de l'action."
+              : null}
           </span>
         </div>
       </Section>

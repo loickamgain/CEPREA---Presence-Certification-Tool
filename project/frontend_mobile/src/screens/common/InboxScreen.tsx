@@ -1,12 +1,11 @@
 import { useCallback, useMemo, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Screen } from "../../components/ui/Screen";
 import { Section } from "../../components/ui/Section";
 import { Badge } from "../../components/ui/Badge";
 import { InlineMessage } from "../../components/ui/InlineMessage";
 import { TextField } from "../../components/ui/TextField";
-import { ListItem } from "../../components/ui/ListItem";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { theme } from "../../theme";
@@ -140,7 +139,7 @@ export default function InboxScreen() {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState("Toutes");
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedMessage, setSelectedMessage] = useState<MessageOut | null>(null);
+  const [openedMessage, setOpenedMessage] = useState<MessageOut | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const unreadCountQuery = useApiQuery(getUnreadCount, []);
@@ -196,15 +195,15 @@ export default function InboxScreen() {
     return groups;
   }, [filteredRows]);
 
-  const selectedMeta = selectedMessage ? getMessageMeta(selectedMessage.message_type) : null;
+  const openedMeta = openedMessage ? getMessageMeta(openedMessage.message_type) : null;
 
   const handleSelectMessage = async (message: MessageOut) => {
-    setSelectedMessage(message);
+    setOpenedMessage(message);
     if (!message.read_at) {
       try {
         setActionError(null);
         const updated = await markMessageRead(String(message.id));
-        setSelectedMessage((prev) => (prev && prev.id === updated.id ? { ...prev, read_at: updated.read_at } : prev));
+        setOpenedMessage((prev) => (prev && prev.id === updated.id ? { ...prev, read_at: updated.read_at } : prev));
         await messagesQuery.reload();
         await unreadCountQuery.reload();
       } catch (err) {
@@ -247,7 +246,9 @@ export default function InboxScreen() {
               return (
                 <Pressable
                   key={category}
-                  onPress={() => setCategoryFilter(category)}
+                  onPress={() => {
+                    setCategoryFilter((prev) => (prev === category ? "Toutes" : category));
+                  }}
                   style={[styles.chip, active ? styles.chipActive : null]}
                 >
                   <Text style={[styles.chipText, active ? styles.chipTextActive : null]}>{category}</Text>
@@ -275,7 +276,7 @@ export default function InboxScreen() {
                   {group.rows.map((row) => {
                     const meta = getMessageMeta(row.message_type);
                     const isUnread = !row.read_at;
-                    const isActive = selectedMessage?.id === row.id;
+                    const isActive = openedMessage?.id === row.id;
 
                     return (
                       <Pressable
@@ -310,34 +311,34 @@ export default function InboxScreen() {
         )}
       </Section>
 
-      <Section title="Détail">
-        {selectedMessage ? (
-          <Card style={styles.detailCard}>
-            <View style={styles.detailHeader}>
-              <Text style={styles.detailTitle}>{selectedMessage.title || selectedMeta?.label}</Text>
-              {selectedMeta ? <Badge label={selectedMeta.category} variant={selectedMeta.variant} /> : null}
-            </View>
-            <Text style={styles.detailMeta}>{formatDateTime(selectedMessage.created_at)}</Text>
-            <Text style={styles.detailBody}>{selectedMessage.body}</Text>
-            <Button
-              label={selectedMessage.read_at ? "Déjà lu" : "Marquer comme lu"}
-              variant="secondary"
-              disabled={Boolean(selectedMessage.read_at)}
-              onPress={() => handleSelectMessage(selectedMessage)}
-            />
-          </Card>
-        ) : (
-          <Card>
-            <Text style={styles.emptyTitle}>Sélectionnez un message</Text>
-            <Text style={styles.emptyText}>Choisissez un message dans la liste pour afficher son contenu.</Text>
-          </Card>
-        )}
-      </Section>
-
       <Button label="Actualiser" variant="secondary" onPress={() => {
         void messagesQuery.reload();
         void unreadCountQuery.reload();
       }} />
+
+      <Modal
+        visible={Boolean(openedMessage)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setOpenedMessage(null)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable style={styles.modalDismissArea} onPress={() => setOpenedMessage(null)} />
+          <View style={styles.modalContainer}>
+            <Card style={styles.detailCard}>
+              <View style={styles.detailHeader}>
+                <Text style={styles.detailTitle}>{openedMessage?.title || openedMeta?.label}</Text>
+                {openedMeta ? <Badge label={openedMeta.category} variant={openedMeta.variant} /> : null}
+              </View>
+              <Text style={styles.detailMeta}>
+                {openedMessage ? formatDateTime(openedMessage.created_at) : ""}
+              </Text>
+              <Text style={styles.detailBody}>{openedMessage?.body ?? ""}</Text>
+              <Button label="Fermer" variant="secondary" onPress={() => setOpenedMessage(null)} full />
+            </Card>
+          </View>
+        </View>
+      </Modal>
     </Screen>
   );
 }
@@ -434,6 +435,18 @@ const styles = StyleSheet.create({
   },
   emptyText: { fontFamily: theme.typography.body, fontSize: 12, color: theme.colors.muted },
   detailCard: { gap: 10 },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(2, 6, 23, 0.5)",
+    justifyContent: "center",
+    paddingHorizontal: theme.spacing.lg
+  },
+  modalDismissArea: {
+    ...StyleSheet.absoluteFillObject
+  },
+  modalContainer: {
+    zIndex: 1
+  },
   detailHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   detailTitle: { fontFamily: theme.typography.displayBold, fontSize: 16, color: theme.colors.text },
   detailMeta: { fontFamily: theme.typography.body, fontSize: 12, color: theme.colors.muted },

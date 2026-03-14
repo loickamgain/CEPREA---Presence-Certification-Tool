@@ -7,7 +7,7 @@ from typing import Generator
 # ============================================================
 # Third-party libraries
 # ============================================================
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 # ============================================================
@@ -77,6 +77,17 @@ def init_db() -> None:
     """
     print("Creating tables in the database... ... ...")
     Base.metadata.create_all(bind=engine)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    "ALTER TABLE justification_documents "
+                    "MODIFY COLUMN fichier_ref LONGTEXT NOT NULL"
+                )
+            )
+        print("Column justification_documents.fichier_ref upgraded to LONGTEXT")
+    except Exception as exc:
+        print(f"Could not auto-upgrade justification_documents.fichier_ref: {exc}")
     print("Tables created for database")
 
 

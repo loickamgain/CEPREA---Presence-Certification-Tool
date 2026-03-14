@@ -369,11 +369,20 @@ export function createProfessorApi(http: AxiosInstance) {
     return data;
   }
 
-  async function professorRejectJustification(justif_id: string): Promise<PresenceOut> {
+  async function professorRejectJustification(
+    justif_id: string,
+    commentaire_professeur?: string | null
+  ): Promise<PresenceOut> {
     assertNonEmptyString(justif_id, "justif_id");
+    const comment = commentaire_professeur?.trim() || undefined;
+    if (comment) {
+      console.assert(comment.length <= 1200, "[professorRejectJustification] commentaire trop long");
+    }
 
     const { data } = await http.post<PresenceOut>(
-      `/professor/justifications/${encodeURIComponent(justif_id)}/reject`
+      `/professor/justifications/${encodeURIComponent(justif_id)}/reject`,
+      null,
+      { params: { commentaire_professeur: comment } }
     );
 
     console.assert(typeof data?.id === "string", "[professorRejectJustification] presence.id manquant");

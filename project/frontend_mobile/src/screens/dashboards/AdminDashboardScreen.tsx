@@ -8,6 +8,7 @@ import { Section } from "../../components/ui/Section";
 import { StatCard } from "../../components/ui/StatCard";
 import { InlineMessage } from "../../components/ui/InlineMessage";
 import { Button } from "../../components/ui/Button";
+import { QuickActionTile } from "../../components/ui/QuickActionTile";
 import { theme } from "../../theme";
 import { useApiQuery } from "../../hooks/useApiQuery";
 import { adminGetOverview } from "../../services/adminService";
@@ -63,7 +64,6 @@ export default function AdminDashboardScreen() {
         kicker="CEPREA - Administration"
         title="Tableau de bord"
         subtitle={`Bienvenue, ${displayName}. Voici les indicateurs clés de la plateforme.`}
-        action={<Button label="Gestion utilisateurs" onPress={() => navigation.navigate("AdminUsers")} />}
       />
 
       <Section title="Indicateurs clés" description="Suivi global des utilisateurs, sessions et rapports.">
@@ -71,20 +71,27 @@ export default function AdminDashboardScreen() {
         {overviewQuery.error ? <InlineMessage variant="error" message="Erreur lors du chargement." /> : null}
         <View style={styles.statsGrid}>
           {stats.map((stat) => (
-            <StatCard
-              key={stat.label}
-              label={stat.label}
-              value={stat.value}
-              meta={stat.meta}
-              icon={<Ionicons name={stat.icon} size={18} color={theme.colors.primary} />}
-            />
+            <View key={stat.label} style={styles.statCell}>
+              <StatCard
+                label={stat.label}
+                value={stat.value}
+                meta={stat.meta}
+                icon={<Ionicons name={stat.icon} size={18} color={theme.colors.primary} />}
+              />
+            </View>
           ))}
         </View>
       </Section>
 
       <Section title="Accès rapide" description="Navigation directe vers les principaux outils admin.">
         <View style={styles.quickGrid}>
-          <Button label="Gestion utilisateurs" variant="secondary" onPress={() => navigation.navigate("AdminUsers")} />
+          <View style={styles.quickCellFull}>
+            <QuickActionTile
+              label="Gestion utilisateurs"
+              icon="people-outline"
+              onPress={() => navigation.navigate("AdminUsers")}
+            />
+          </View>
         </View>
       </Section>
 
@@ -95,6 +102,22 @@ export default function AdminDashboardScreen() {
 
 const styles = StyleSheet.create({
   info: { fontFamily: theme.typography.body, color: theme.colors.muted, fontSize: 12 },
-  statsGrid: { gap: theme.spacing.md },
-  quickGrid: { gap: theme.spacing.sm }
+  statsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: theme.spacing.md,
+    rowGap: theme.spacing.md
+  },
+  statCell: {
+    width: "47.5%"
+  },
+  quickGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: theme.spacing.md,
+    rowGap: theme.spacing.md
+  },
+  quickCellFull: {
+    width: "100%",
+  }
 });

@@ -20,7 +20,8 @@ export function getApiErrorMessage(error: unknown, fallback: string): string {
       return undefined;
     })();
 
-    if (status === 400 && detail) return detail;
+    if ((status === 400 || status === 409) && detail) return detail;
+    if (detail) return detail;
     if (status === 401) return "Identifiants invalides.";
     if (status === 403) return detail || "Compte non actif. Contactez l'administration.";
     if (status === 404) return detail || "Ressource introuvable.";

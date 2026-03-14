@@ -35,6 +35,10 @@ export type PresenceOut = {
   horodatage: ISODateTime;
 };
 
+export type PresenceWithSessionOut = PresenceOut & {
+  session?: SessionOut | null;
+};
+
 export type StudentUEOut = {
   user_matricule: string;
   ue_code: string;
@@ -51,6 +55,8 @@ export type JustificationDocumentOut = {
   fichier_ref: string;
   intitule: string;
   date_depot: ISODateTime;
+  decision_status?: "PENDING" | "APPROVED" | "REJECTED" | string;
+  decision_comment?: string | null;
 };
 
 export type JustificationDocumentCreate = {

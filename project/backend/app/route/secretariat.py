@@ -88,6 +88,7 @@ from app.schema.schema import (
     UECreate,
     UEOut,
     UEUpdate,
+    UserMini,
 )
 
 
@@ -364,6 +365,87 @@ def _build_ue_label(ue_code: str, ue_nom: Optional[str]) -> str:
     return f"{ue_code} — {ue_nom}" if ue_nom else ue_code
 
 
+def _pdf_safe_text(value: str) -> str:
+    """
+    Nettoie un texte pour insertion dans un flux PDF minimal.
+    """
+    assert isinstance(value, str)
+    ascii_text = value.encode("ascii", "ignore").decode("ascii")
+    return ascii_text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+
+
+def _build_simple_text_pdf(*, title: str, lines: List[str]) -> bytes:
+    """
+    Construit un PDF simple (1 page) avec du texte.
+    Sans dépendance externe, suffisant pour les exports synthétiques.
+    """
+    assert isinstance(title, str)
+    assert isinstance(lines, list)
+
+    max_render_lines = 48
+    rendered_lines = [title] + [str(line) for line in lines]
+    if len(rendered_lines) > max_render_lines:
+        overflow = len(rendered_lines) - max_render_lines
+        rendered_lines = rendered_lines[: max_render_lines - 1] + [
+            f"... truncated ({overflow} lines not shown)"
+        ]
+
+    y = 800
+    line_step = 15
+    ops = ["BT", "/F1 11 Tf"]
+    for line in rendered_lines:
+        safe = _pdf_safe_text(line)
+        ops.append(f"1 0 0 1 40 {y} Tm ({safe}) Tj")
+        y -= line_step
+    ops.append("ET")
+    content_stream = "\n".join(ops).encode("ascii", "ignore")
+
+    objects: List[bytes] = [
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n",
+        b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+        (
+            f"5 0 obj\n<< /Length {len(content_stream)} >>\nstream\n".encode("ascii")
+            + content_stream
+            + b"\nendstream\nendobj\n"
+        ),
+    ]
+
+    out = bytearray()
+    out.extend(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets = [0]
+    for obj in objects:
+        offsets.append(len(out))
+        out.extend(obj)
+
+    xref_start = len(out)
+    out.extend(f"xref\n0 {len(offsets)}\n".encode("ascii"))
+    out.extend(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        out.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+
+    out.extend(
+        (
+            "trailer\n"
+            f"<< /Size {len(offsets)} /Root 1 0 R >>\n"
+            "startxref\n"
+            f"{xref_start}\n"
+            "%%EOF\n"
+        ).encode("ascii")
+    )
+    return bytes(out)
+
+
+def _pdf_file_response(*, filename: str, title: str, lines: List[str]) -> Response:
+    pdf_bytes = _build_simple_text_pdf(title=title, lines=lines)
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 def _notify_secretariat_student_ue_assign(
     db: Session,
     student: User,
@@ -469,6 +551,33 @@ async def list_ues(
     assert current_sec.role == RoleEnum.SECRETARIAT
     return db.query(UE).order_by(UE.code.asc()).all()
 
+@router.get("/ues/search", response_model=List[UEOut], tags=["secretariat"])
+async def search_ues(
+    search: Optional[str] = None,
+    limit: int = 20,
+    current_sec: User = Depends(require_secretariat),
+    db: Session = Depends(get_db),
+):
+    """
+    Recherche d'UE par code ou intitulé.
+    """
+    assert current_sec.role == RoleEnum.SECRETARIAT
+
+    safe_limit = max(1, min(limit, 50))
+    q = db.query(UE)
+
+    token = (search or "").strip().lower()
+    if token:
+        pattern = f"%{token}%"
+        q = q.filter(
+            or_(
+                func.lower(UE.code).like(pattern),
+                func.lower(UE.nom).like(pattern),
+            )
+        )
+
+    return q.order_by(UE.code.asc()).limit(safe_limit).all()
+
 @router.get("/ues/{code}", response_model=UEOut, tags=["secretariat"])
 async def get_ue(
     code: str,
@@ -556,6 +665,39 @@ async def delete_ue(
 # ============================================================
 # 2. Inscriptions & affectations
 # ============================================================
+
+@router.get("/users/search", response_model=List[UserMini], tags=["secretariat"])
+async def search_users_by_role(
+    role: RoleEnum,
+    search: Optional[str] = None,
+    limit: int = 20,
+    current_sec: User = Depends(require_secretariat),
+    db: Session = Depends(get_db),
+):
+    """
+    Recherche d'utilisateurs affectables par rôle.
+    Rôles autorisés: ETUDIANT, PROFESSEUR.
+    """
+    assert current_sec.role == RoleEnum.SECRETARIAT
+
+    if role not in (RoleEnum.ETUDIANT, RoleEnum.PROFESSEUR):
+        raise HTTPException(status_code=400, detail="Le rôle doit être ETUDIANT ou PROFESSEUR.")
+
+    safe_limit = max(1, min(limit, 50))
+    q = db.query(User).filter(User.role == role)
+
+    token = (search or "").strip().lower()
+    if token:
+        pattern = f"%{token}%"
+        q = q.filter(
+            or_(
+                func.lower(User.matricule).like(pattern),
+                func.lower(User.nom).like(pattern),
+                func.lower(User.prenom).like(pattern),
+            )
+        )
+
+    return q.order_by(User.nom.asc(), User.prenom.asc(), User.matricule.asc()).limit(safe_limit).all()
 
 @router.post("/student-ues", response_model=StudentUEOut, tags=["secretariat"])
 async def enroll_student_ue(
@@ -1270,6 +1412,105 @@ async def export_global_report_csv(
     )
 
 
+@router.post("/reports/global/export/pdf", tags=["secretariat"])
+async def export_global_report_pdf(
+    start: datetime,
+    end: datetime,
+    heure_min: Optional[time] = None,
+    heure_max: Optional[time] = None,
+    current_sec: User = Depends(require_secretariat),
+    db: Session = Depends(get_db),
+):
+    """
+    Exporte en PDF texte:
+      - synthèse globale
+      - stats par UE / professeur / bloc
+    """
+    assert current_sec.role == RoleEnum.SECRETARIAT
+
+    _, heures_inscrites, agg, _ = _compute_global_report_data(
+        db,
+        start,
+        end,
+        heure_min=heure_min,
+        heure_max=heure_max,
+    )
+    ue_stats = await generate_global_report_by_ue(
+        start,
+        end,
+        heure_min=heure_min,
+        heure_max=heure_max,
+        current_sec=current_sec,
+        db=db,
+    )
+    prof_stats = await generate_global_report_by_professor(
+        start,
+        end,
+        heure_min=heure_min,
+        heure_max=heure_max,
+        current_sec=current_sec,
+        db=db,
+    )
+    bloc_stats = await generate_global_report_by_bloc(
+        start,
+        end,
+        heure_min=heure_min,
+        heure_max=heure_max,
+        current_sec=current_sec,
+        db=db,
+    )
+
+    lines: List[str] = [
+        f"Period start: {start.isoformat()}",
+        f"Period end: {end.isoformat()}",
+        f"Time min: {heure_min.isoformat() if heure_min else '-'}",
+        f"Time max: {heure_max.isoformat() if heure_max else '-'}",
+        "",
+        "Global summary",
+        f"Planned hours: {heures_inscrites:.2f}",
+        f"Attended hours: {float(agg['heures_suivies']):.2f}",
+        f"Parallel excuse hours: {float(agg['heures_excusees_parallele']):.2f}",
+        f"Absence justified hours: {float(agg['heures_abs_justifiees']):.2f}",
+        f"Absence non justified hours: {float(agg['heures_abs_non_justifiees']):.2f}",
+        "",
+        "By UE",
+    ]
+
+    for row in ue_stats:
+        lines.append(
+            (
+                f"{row.ue_code} | planned={float(row.heures_inscrites):.2f} | "
+                f"attended={float(row.heures_suivies):.2f} | "
+                f"abs_non_just={float(row.heures_abs_non_justifiees):.2f}"
+            )
+        )
+
+    lines.append("")
+    lines.append("By professor")
+    for row in prof_stats:
+        lines.append(
+            (
+                f"{row.prof_matricule} | planned={float(row.heures_inscrites):.2f} | "
+                f"attended={float(row.heures_suivies):.2f} | "
+                f"abs_non_just={float(row.heures_abs_non_justifiees):.2f}"
+            )
+        )
+
+    lines.append("")
+    lines.append("By bloc")
+    for row in bloc_stats:
+        lines.append(
+            (
+                f"bloc={row.bloc} | planned={float(row.heures_inscrites):.2f} | "
+                f"attended={float(row.heures_suivies):.2f} | "
+                f"abs_non_just={float(row.heures_abs_non_justifiees):.2f}"
+            )
+        )
+
+    filename = f"rapport_global_{start.date()}_{end.date()}.pdf"
+    return _pdf_file_response(filename=filename, title="GLOBAL REPORT", lines=lines)
+
+
 @router.get("/reports/history", response_model=List[ReportOut], tags=["secretariat"])
 async def list_reports_history(
     scope: Optional[str] = None,
@@ -1754,3 +1995,65 @@ async def export_student_report_csv(
         media_type="text/csv",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+@router.post("/reports/student/{student_matricule}/export/pdf", tags=["secretariat"])
+async def export_student_report_pdf(
+    student_matricule: str,
+    start: datetime,
+    end: datetime,
+    heure_min: Optional[time] = None,
+    heure_max: Optional[time] = None,
+    current_sec: User = Depends(require_secretariat),
+    db: Session = Depends(get_db),
+):
+    """
+    Exporte en PDF texte le rapport synthétique + détail UE d'un étudiant.
+    """
+    assert current_sec.role == RoleEnum.SECRETARIAT
+
+    _, heures_inscrites, agg, _ = _compute_student_report_data(
+        db,
+        student_matricule,
+        start,
+        end,
+        heure_min=heure_min,
+        heure_max=heure_max,
+    )
+    ue_stats = await generate_student_report_by_ue(
+        student_matricule,
+        start,
+        end,
+        heure_min=heure_min,
+        heure_max=heure_max,
+        current_sec=current_sec,
+        db=db,
+    )
+
+    lines: List[str] = [
+        f"Student: {student_matricule}",
+        f"Period start: {start.isoformat()}",
+        f"Period end: {end.isoformat()}",
+        f"Time min: {heure_min.isoformat() if heure_min else '-'}",
+        f"Time max: {heure_max.isoformat() if heure_max else '-'}",
+        "",
+        "Student summary",
+        f"Planned hours: {heures_inscrites:.2f}",
+        f"Attended hours: {float(agg['heures_suivies']):.2f}",
+        f"Parallel excuse hours: {float(agg['heures_excusees_parallele']):.2f}",
+        f"Absence justified hours: {float(agg['heures_abs_justifiees']):.2f}",
+        f"Absence non justified hours: {float(agg['heures_abs_non_justifiees']):.2f}",
+        "",
+        "By UE",
+    ]
+    for row in ue_stats:
+        lines.append(
+            (
+                f"{row.ue_code} | planned={float(row.heures_inscrites):.2f} | "
+                f"attended={float(row.heures_suivies):.2f} | "
+                f"abs_non_just={float(row.heures_abs_non_justifiees):.2f}"
+            )
+        )
+
+    filename = f"rapport_etudiant_{student_matricule}_{start.date()}_{end.date()}.pdf"
+    return _pdf_file_response(filename=filename, title="STUDENT REPORT", lines=lines)

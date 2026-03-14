@@ -10,6 +10,7 @@ import { StatCard } from "../../components/ui/StatCard";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { InlineMessage } from "../../components/ui/InlineMessage";
 import { Button } from "../../components/ui/Button";
+import { QuickActionTile } from "../../components/ui/QuickActionTile";
 import { Badge } from "../../components/ui/Badge";
 import { ListItem } from "../../components/ui/ListItem";
 import { theme } from "../../theme";
@@ -17,7 +18,6 @@ import { useApiQuery } from "../../hooks/useApiQuery";
 import { professorGetSessions, professorGetUes } from "../../services/professorService";
 import type { ProfessorStackParamList } from "../../types/navigation";
 import { formatDate, formatTimeRange } from "../../utils/format";
-import { assert } from "../../utils/assert";
 
 export default function ProfessorDashboardScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<ProfessorStackParamList>>();
@@ -32,19 +32,12 @@ export default function ProfessorDashboardScreen() {
       .slice(0, 3);
   }, [sessionsQuery.data]);
 
-  const openInbox = () => {
-    const parent = navigation.getParent();
-    assert(parent, "Navigation parent manquante pour l'inbox.");
-    parent.navigate("Inbox" as never);
-  };
-
   return (
     <Screen>
       <PageHeader
         kicker="CEPREA - Professeur"
         title="Tableau de bord"
         subtitle="Vue synthétique des UE et des sessions à venir."
-        action={<Button label="Voir mes sessions" onPress={() => navigation.navigate("ProfessorSessions")} />}
       />
 
       <Section title="Indicateurs" description="UE enseignées et sessions planifiées.">
@@ -55,24 +48,30 @@ export default function ProfessorDashboardScreen() {
           <InlineMessage variant="error" message="Erreur lors du chargement des données." />
         ) : null}
         <View style={styles.statsGrid}>
-          <StatCard
-            label="UE suivies"
-            value={uesQuery.data?.length ?? 0}
-            icon={<Ionicons name="book-outline" size={18} color={theme.colors.primary} />}
-            meta="Mise à jour instantanée"
-          />
-          <StatCard
-            label="Sessions planifiées"
-            value={sessionsQuery.data?.length ?? 0}
-            icon={<Ionicons name="calendar-outline" size={18} color={theme.colors.primary} />}
-            meta="Mise à jour instantanée"
-          />
-          <StatCard
-            label="Présences à valider"
-            value={0}
-            icon={<Ionicons name="checkbox-outline" size={18} color={theme.colors.primary} />}
-            meta="À brancher"
-          />
+          <View style={styles.statCell}>
+            <StatCard
+              label="UE suivies"
+              value={uesQuery.data?.length ?? 0}
+              icon={<Ionicons name="book-outline" size={18} color={theme.colors.primary} />}
+              meta="Mise à jour instantanée"
+            />
+          </View>
+          <View style={styles.statCell}>
+            <StatCard
+              label="Sessions planifiées"
+              value={sessionsQuery.data?.length ?? 0}
+              icon={<Ionicons name="calendar-outline" size={18} color={theme.colors.primary} />}
+              meta="Mise à jour instantanée"
+            />
+          </View>
+          <View style={styles.statCell}>
+            <StatCard
+              label="Présences à valider"
+              value={0}
+              icon={<Ionicons name="checkbox-outline" size={18} color={theme.colors.primary} />}
+              meta="À brancher"
+            />
+          </View>
         </View>
       </Section>
 
@@ -97,11 +96,23 @@ export default function ProfessorDashboardScreen() {
 
       <Section title="Accès rapide" description="Actions clés pour vos cours et présences.">
         <View style={styles.quickGrid}>
-          <Button label="Mes UE" variant="secondary" onPress={() => navigation.navigate("ProfessorUes")} />
-          <Button label="Mes sessions" variant="secondary" onPress={() => navigation.navigate("ProfessorSessions")} />
-          <Button label="Justificatifs" variant="secondary" onPress={() => navigation.navigate("ProfessorJustifications")} />
-          <Button label="Statistiques UE" variant="secondary" onPress={() => navigation.navigate("ProfessorStatsByUe")} />
-          <Button label="Inbox" variant="secondary" onPress={openInbox} />
+          <View style={styles.quickCell}>
+            <QuickActionTile label="Mes UE" icon="book-outline" onPress={() => navigation.navigate("ProfessorUes")} />
+          </View>
+          <View style={styles.quickCell}>
+            <QuickActionTile
+              label="Mes sessions"
+              icon="calendar-outline"
+              onPress={() => navigation.navigate("ProfessorSessions")}
+            />
+          </View>
+          <View style={styles.quickCell}>
+            <QuickActionTile
+              label="Justificatifs"
+              icon="document-text-outline"
+              onPress={() => navigation.navigate("ProfessorJustifications")}
+            />
+          </View>
         </View>
       </Section>
 
@@ -115,7 +126,23 @@ export default function ProfessorDashboardScreen() {
 
 const styles = StyleSheet.create({
   info: { fontFamily: theme.typography.body, color: theme.colors.muted, fontSize: 12 },
-  statsGrid: { gap: theme.spacing.md },
+  statsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: theme.spacing.md,
+    rowGap: theme.spacing.md
+  },
+  statCell: {
+    width: "47.5%"
+  },
   list: { gap: theme.spacing.sm },
-  quickGrid: { gap: theme.spacing.sm }
+  quickGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: theme.spacing.md,
+    rowGap: theme.spacing.md
+  },
+  quickCell: {
+    width: "47.5%"
+  }
 });

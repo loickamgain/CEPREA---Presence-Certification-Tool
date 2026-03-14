@@ -36,8 +36,6 @@ export type SecretariatStackParamList = {
   SecretariatDashboard: undefined;
   SecretariatUes: undefined;
   SecretariatUeDetail: { ueCode: string };
-  SecretariatStudentUes: undefined;
-  SecretariatTeacherUes: undefined;
   SecretariatSessions: undefined;
   SecretariatPresences: undefined;
   SecretariatReports: undefined;
@@ -60,12 +58,14 @@ export type StudentTabParamList = {
 
 export type ProfessorTabParamList = {
   ProfessorHome: NavigatorScreenParams<ProfessorStackParamList>;
+  ProfessorStats: undefined;
   Inbox: undefined;
   Profile: undefined;
 };
 
 export type SecretariatTabParamList = {
   SecretariatHome: NavigatorScreenParams<SecretariatStackParamList>;
+  SecretariatAssignments: undefined;
   Inbox: undefined;
   Profile: undefined;
 };

@@ -4,6 +4,7 @@ import type {
   SessionOut,
   ReportOut,
   StudentUEOut,
+  SecretariatAssignableUser,
   TeacherUEOut,
   PresenceOut,
   GlobalUeStats,
@@ -29,6 +30,33 @@ export async function secretariatGetUe(code: string): Promise<UEOut> {
   assert(code.trim().length > 0, "code requis");
   const { data } = await apiClient.get<UEOut>(`/secretariat/ues/${encodeURIComponent(code)}`);
   assert(typeof data?.code === "string", "UE invalide");
+  return data;
+}
+
+export async function secretariatSearchUes(search?: string, limit = 20): Promise<UEOut[]> {
+  const { data } = await apiClient.get<UEOut[]>("/secretariat/ues/search", {
+    params: {
+      search: search?.trim() || undefined,
+      limit
+    }
+  });
+  assertArray<UEOut>(data, "secretariatSearchUes.data");
+  return data;
+}
+
+export async function secretariatSearchAssignableUsers(
+  role: "ETUDIANT" | "PROFESSEUR",
+  search?: string,
+  limit = 20
+): Promise<SecretariatAssignableUser[]> {
+  const { data } = await apiClient.get<SecretariatAssignableUser[]>("/secretariat/users/search", {
+    params: {
+      role,
+      search: search?.trim() || undefined,
+      limit
+    }
+  });
+  assertArray<SecretariatAssignableUser>(data, "secretariatSearchAssignableUsers.data");
   return data;
 }
 
@@ -205,4 +233,46 @@ export async function secretariatExportStudentCsv(studentMatricule: string, star
     responseType: "text"
   });
   return String(res.data ?? "");
+}
+
+function toPdfBytes(data: unknown): Uint8Array {
+  if (data instanceof ArrayBuffer) {
+    return new Uint8Array(data);
+  }
+  if (ArrayBuffer.isView(data)) {
+    return new Uint8Array(data.buffer);
+  }
+  if (typeof data === "string") {
+    const bytes = new Uint8Array(data.length);
+    for (let i = 0; i < data.length; i += 1) {
+      bytes[i] = data.charCodeAt(i) & 0xff;
+    }
+    return bytes;
+  }
+  throw new Error("Format PDF inattendu reçu depuis le backend.");
+}
+
+export async function secretariatExportGlobalPdf(start: string, end: string): Promise<Uint8Array> {
+  assert(start.trim().length > 0, "start requis");
+  assert(end.trim().length > 0, "end requis");
+  const res = await apiClient.post("/secretariat/reports/global/export/pdf", null, {
+    params: { start, end },
+    responseType: "arraybuffer"
+  });
+  return toPdfBytes(res.data);
+}
+
+export async function secretariatExportStudentPdf(studentMatricule: string, start: string, end: string): Promise<Uint8Array> {
+  assert(studentMatricule.trim().length > 0, "student_matricule requis");
+  assert(start.trim().length > 0, "start requis");
+  assert(end.trim().length > 0, "end requis");
+  const res = await apiClient.post(
+    `/secretariat/reports/student/${encodeURIComponent(studentMatricule)}/export/pdf`,
+    null,
+    {
+      params: { start, end },
+      responseType: "arraybuffer"
+    }
+  );
+  return toPdfBytes(res.data);
 }

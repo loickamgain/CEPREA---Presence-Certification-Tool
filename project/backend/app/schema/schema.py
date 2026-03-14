@@ -330,6 +330,8 @@ class JustificationDocumentCreate(BaseModel):
 
 class JustificationDocumentOut(JustificationDocumentBase):
     id: str
+    decision_status: str = "PENDING"
+    decision_comment: Optional[str] = None
 
     model_config = ConfigDict(from_attributes=True)
 
