@@ -148,10 +148,10 @@ def _decode_token(token: str) -> TokenData:
     """
     try:
         payload = jwt.decode(token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
-        sub: str = payload.get("sub")
-        role: str = payload.get("role")
+        sub = payload.get("sub")
+        role = payload.get("role")
 
-        if sub is None or role is None:
+        if not isinstance(sub, str) or not sub or not isinstance(role, str) or not role:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Token invalide (champs manquants).",

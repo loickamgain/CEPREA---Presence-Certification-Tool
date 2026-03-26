@@ -6,6 +6,13 @@ import logging
 import os
 
 # ============================================================
+# Local config
+# ============================================================
+from app.core.config import load_backend_env
+
+load_backend_env()
+
+# ============================================================
 # Third-party libraries
 # ============================================================
 from fastapi import FastAPI, Request
@@ -81,12 +88,12 @@ def startup_event():
     Avec Docker, cela permet d'avoir la DB prête directement.
     En prod, on désactivera cette ligne (à remplacer par Alembic).
     """
-    logging.info("Démarrage de l'API CEPREA...")  # ← LOG AJOUTÉ
+    logging.info("Demarrage de l'API CEPREA...")
 
     if AUTO_INIT_DB:
         try:
             init_db()
-            logging.info("Tables SQL créées / vérifiées.")
+            logging.info("Tables SQL creees / verifiees.")
         except Exception as e:
             logging.error(f"Erreur lors de db_init: {e}")
     else:
@@ -98,7 +105,7 @@ def startup_event():
     else:
         logging.info("AUTO_ABSENCE désactivé.")
 
-    logging.info("L'API CEPREA est opérationnelle !")  # ← LOG AJOUTÉ
+    logging.info("L'API CEPREA est operationnelle !")
 
 
 # =========================

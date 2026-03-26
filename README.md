@@ -140,4 +140,91 @@ project/
 ├── LICENSE
 └── .gitignore
 
+```
+
 ---
+
+## ▶️ Exécution locale
+
+### Backend
+
+Depuis la racine du projet :
+
+```bash
+cd project/backend
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
+```
+
+API disponible sur `http://localhost:8000` et documentation sur `http://localhost:8000/docs`.
+
+### Frontend web
+
+```bash
+cd project/frontend_web
+npm ci
+npm run start
+npm run dev
+```
+
+### Frontend mobile
+
+```bash
+cd project/frontend_mobile
+npm ci
+npm run start
+npx expo start --clear
+```
+
+---
+
+## 🐳 Docker
+
+### Développement
+
+Depuis `project/` :
+
+```bash
+docker compose up --build
+```
+
+Services principaux :
+- Frontend web : `http://localhost:3000`
+- API : `http://localhost:8000/docs`
+- Adminer : `http://localhost:8080`
+
+Pour le frontend mobile sur téléphone réel, exportez `EXPO_PUBLIC_API_BASE_URL=http://<IP_DE_VOTRE_MACHINE>:8000/api` avant `docker compose up` afin que l'application puisse joindre l'API depuis le réseau local.
+
+### Production
+
+Depuis `project/` :
+
+```bash
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Frontend web disponible sur `http://localhost/` avec proxy API via `/api`.
+
+---
+
+## ✅ Tests automatisés
+
+Une suite de tests backend est fournie dans `tests/` avec deux catégories :
+- `unit` : logique métier isolée
+- `regression` : comportements critiques déjà validés
+
+Commandes à exécuter depuis la racine du repository :
+
+```bash
+npm test
+npm run test:unit
+npm run test:regression
+```
+
+Équivalent direct sans `npm` :
+
+```bash
+python -m pytest
+python -m pytest -m unit
+python -m pytest -m regression
+```

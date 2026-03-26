@@ -430,7 +430,8 @@ async def update_profile(
         current_prof.prenom = normalize_prenom_for_db(payload.prenom)
         updated = True
 
-    if payload.date_naissance is not None and payload.date_naissance != current_prof.date_naissance:
+    payload_date_naissance = getattr(payload, "date_naissance", None)
+    if payload_date_naissance is not None and payload_date_naissance != current_prof.date_naissance:
         raise HTTPException(
             status_code=400,
             detail="La date de naissance est immuable (cohérence avec le matricule).",
@@ -882,7 +883,7 @@ async def list_session_presences(
                 student_prenom=user.prenom,
                 presence_id=p.id if p else None,
                 status=p.status if p else None,
-                heures_comptees=float(p.heures_comptees) if p and p.heures_comptees is not None else None,
+                heures_comptees=p.heures_comptees if p else None,
             )
         )
 
@@ -1334,7 +1335,10 @@ async def get_professor_stats_by_ue(
                 .all()
             )
 
-        heures_suivies_dec = sum((p.heures_comptees or Decimal("0.00")) for p in presences)
+        heures_suivies_dec = sum(
+            ((p.heures_comptees or Decimal("0.00")) for p in presences),
+            Decimal("0.00"),
+        )
 
         ue_obj = db.get(UE, ue_code)
         ue_nom = getattr(ue_obj, "nom", None) if ue_obj else None

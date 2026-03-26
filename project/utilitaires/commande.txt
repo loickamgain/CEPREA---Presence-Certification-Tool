@@ -15,6 +15,9 @@ Si Docker et Docker Compose sont correctement installés, les versions s’affic
 5.2. Lancement en mode DÉVELOPPEMENT (DEV)
 Le mode développement permet : le hot reload du backend (FastAPI), le hot reload du frontend web (React),l’accès à Adminer pour la base de données.
 
+Pour le frontend mobile sur téléphone réel, définir avant lancement :
+EXPO_PUBLIC_API_BASE_URL=http://<IP_DE_VOTRE_MACHINE>:8000/api
+
 
 
 5.2.1. Premier lancement (build + run)

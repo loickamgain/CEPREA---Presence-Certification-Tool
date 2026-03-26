@@ -1,4 +1,9 @@
 {
+  "scripts": {
+    "test": "python -m pytest",
+    "test:unit": "python -m pytest -m unit",
+    "test:regression": "python -m pytest -m regression"
+  },
   "devDependencies": {
     "@tanstack/react-query-devtools": "^5.91.3",
     "@types/node": "^25.0.10"

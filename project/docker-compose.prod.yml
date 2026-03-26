@@ -4,7 +4,7 @@ services:
     container_name: ceprea_db
     restart: unless-stopped
     env_file:
-      - ./backend/.env.prod
+      - ./backend/.env.db.prod
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
       interval: 5s
@@ -28,8 +28,8 @@ services:
 
   web:
     build:
-      context: ./frontend_web
-      dockerfile: Dockerfile.prod
+      context: ..
+      dockerfile: project/frontend_web/Dockerfile.prod
     container_name: ceprea_web
     restart: unless-stopped
     ports:

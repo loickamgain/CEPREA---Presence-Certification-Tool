@@ -587,7 +587,7 @@ def normalize_ics_text(s: str) -> str:
     """
     Normalisation de la valeur DESCRIPTION/LOCATION/SUMMARY telle que récupérée
     via icalendar :
-      - unescape ICS (\n, \,, \;, \\)
+      - unescape ICS des séquences `\\n`, `\\,`, `\\;`, `\\\\`
       - suppression des continuations éventuelles dans la valeur
     """
     if not s:
@@ -1078,6 +1078,9 @@ def insert_ues(session: Session) -> None:
 
         # Conversion du bloc numérique (1..4) vers le libellé String ("BLOC 1 HD", ...)
         bloc_num = ue_data.get("bloc")
+        assert isinstance(bloc_num, int), (
+            f"Le champ 'bloc' doit être un int pour l'UE {code}, reçu: {bloc_num!r}"
+        )
         bloc_label = bloc_num_to_label(bloc_num)
 
         # Création de l'objet UE

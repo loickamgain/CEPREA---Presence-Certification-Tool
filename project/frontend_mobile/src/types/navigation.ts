@@ -50,6 +50,7 @@ export type AdminStackParamList = {
 
 export type StudentTabParamList = {
   StudentHome: NavigatorScreenParams<StudentStackParamList>;
+  StudentCalendar: NavigatorScreenParams<StudentStackParamList>;
   StudentStats: undefined;
   StudentScan: undefined;
   Inbox: undefined;
@@ -58,6 +59,7 @@ export type StudentTabParamList = {
 
 export type ProfessorTabParamList = {
   ProfessorHome: NavigatorScreenParams<ProfessorStackParamList>;
+  ProfessorCalendar: NavigatorScreenParams<ProfessorStackParamList>;
   ProfessorStats: undefined;
   Inbox: undefined;
   Profile: undefined;

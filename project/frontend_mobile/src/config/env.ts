@@ -6,6 +6,8 @@ const extra = (Constants.expoConfig?.extra ?? {}) as {
   env?: string;
 };
 
+const INTERNAL_DOCKER_HOSTS = new Set(["api", "db"]);
+
 function extractHost(value?: string): string | null {
   if (!value) return null;
 
@@ -22,6 +24,23 @@ function extractHost(value?: string): string | null {
 
   const host = trimmed.split("/")[0]?.split(":")[0];
   return host && host.length > 0 ? host : null;
+}
+
+function sanitizeApiBaseUrl(value?: string): string {
+  if (!value) return "";
+
+  const trimmed = value.trim();
+  if (!trimmed) return "";
+
+  try {
+    const url = new URL(trimmed);
+    if (INTERNAL_DOCKER_HOSTS.has(url.hostname)) {
+      return "";
+    }
+    return trimmed.replace(/\/+$/, "");
+  } catch {
+    return "";
+  }
 }
 
 function inferExpoLanApiBaseUrl(): string {
@@ -50,8 +69,8 @@ function inferExpoLanApiBaseUrl(): string {
 }
 
 const apiBaseUrl =
-  process.env.EXPO_PUBLIC_API_BASE_URL?.trim() ||
-  extra.apiBaseUrl?.trim() ||
+  sanitizeApiBaseUrl(process.env.EXPO_PUBLIC_API_BASE_URL) ||
+  sanitizeApiBaseUrl(extra.apiBaseUrl) ||
   inferExpoLanApiBaseUrl() ||
   "http://localhost:8000/api";
 

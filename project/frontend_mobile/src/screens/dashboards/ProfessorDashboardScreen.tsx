@@ -101,13 +101,6 @@ export default function ProfessorDashboardScreen() {
           </View>
           <View style={styles.quickCell}>
             <QuickActionTile
-              label="Mes sessions"
-              icon="calendar-outline"
-              onPress={() => navigation.navigate("ProfessorSessions")}
-            />
-          </View>
-          <View style={styles.quickCell}>
-            <QuickActionTile
               label="Justificatifs"
               icon="document-text-outline"
               onPress={() => navigation.navigate("ProfessorJustifications")}

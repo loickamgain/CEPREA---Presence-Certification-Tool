@@ -49,14 +49,17 @@ async def list_messages(
     """
     Liste des messages de l'utilisateur courant.
     """
+    safe_limit = max(1, min(limit, 100))
+    safe_offset = max(offset, 0)
+
     q = db.query(Message).filter(Message.recipient_matricule == current_user.matricule)
     if unread_only:
         q = q.filter(Message.read_at.is_(None))
 
     return (
         q.order_by(Message.created_at.desc())
-        .offset(offset)
-        .limit(limit)
+        .offset(safe_offset)
+        .limit(safe_limit)
         .all()
     )
 

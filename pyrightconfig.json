@@ -1,0 +1,22 @@
+{
+  "include": [
+    "project/backend",
+    "tests"
+  ],
+  "executionEnvironments": [
+    {
+      "root": "project/backend",
+      "extraPaths": [
+        ".",
+        "project/backend"
+      ]
+    },
+    {
+      "root": "tests",
+      "extraPaths": [
+        ".",
+        "project/backend"
+      ]
+    }
+  ]
+}

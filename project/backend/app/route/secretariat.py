@@ -29,7 +29,8 @@ from __future__ import annotations
 import csv
 import io
 from datetime import date, datetime, time, timedelta
-from typing import Dict, List, Optional, Set, Tuple
+from decimal import Decimal, ROUND_HALF_UP
+from typing import Dict, List, Optional, Set, Tuple, TypedDict
 
 # ============================================================
 # Third-party libraries
@@ -59,6 +60,7 @@ from app.schema.models import (
     Report,
     RoleEnum,
     Session as SessionModel,
+    SessionTypeEnum,
     StudentUE,
     TeacherUE,
     UE,
@@ -93,6 +95,28 @@ from app.schema.schema import (
 
 
 router = APIRouter()
+
+ZERO_HOURS = Decimal("0.00")
+
+
+def _to_decimal_hours(value: Decimal | float | int) -> Decimal:
+    if isinstance(value, Decimal):
+        dec_value = value
+    else:
+        dec_value = Decimal(str(value))
+    return dec_value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _sum_session_hours(sessions: List[SessionModel]) -> Decimal:
+    return sum(
+        (_to_decimal_hours(_session_duration_hours(session)) for session in sessions),
+        ZERO_HOURS,
+    )
+
+
+class _BlocStatsBucket(TypedDict):
+    heures_inscrites: Decimal
+    session_ids: List[str]
 
 # ============================================================
 # ASSETS (helpers utilitaires internes)
@@ -195,17 +219,17 @@ def _sessions_in_scope(
     return q.all()
 
 
-def _aggregate_presence_hours(presences: List[Presence]) -> Dict[str, float]:
+def _aggregate_presence_hours(presences: List[Presence]) -> Dict[str, Decimal]:
     """
     Agrège les heures comptées en fonction du statut.
     """
-    heures_suivies = 0.0
-    heures_excusees_parallele = 0.0
-    heures_abs_justifiees = 0.0
-    heures_abs_non_justifiees = 0.0
+    heures_suivies = ZERO_HOURS
+    heures_excusees_parallele = ZERO_HOURS
+    heures_abs_justifiees = ZERO_HOURS
+    heures_abs_non_justifiees = ZERO_HOURS
 
     for p in presences:
-        h = float(p.heures_comptees or 0.0)
+        h = p.heures_comptees or ZERO_HOURS
         if p.status == PresenceStatusEnum.PRESENT:
             heures_suivies += h
         elif p.status == PresenceStatusEnum.EXCUSE_PARALLELE:
@@ -234,7 +258,7 @@ def _build_type_breakdown(
     sessions_by_type: Dict[str, List[SessionModel]] = {"CM": [], "TP": []}
 
     for s in sessions:
-        t = str(s.session_type)
+        t = s.session_type.value if isinstance(s.session_type, SessionTypeEnum) else str(s.session_type)
         if t not in ids_by_type:
             continue
         ids_by_type[t].append(s.id)
@@ -252,14 +276,14 @@ def _build_type_breakdown(
 
     breakdown: Dict[str, Dict[str, float]] = {}
     for t in ("CM", "TP"):
-        heures_inscrites = float(sum(_session_duration_hours(s) for s in sessions_by_type[t]))
+        heures_inscrites = float(_sum_session_hours(sessions_by_type[t]))
         agg = _aggregate_presence_hours(presences_by_type[t])
         breakdown[t] = {
             "heures_inscrites": heures_inscrites,
-            "heures_suivies": agg["heures_suivies"],
-            "heures_excusees_parallele": agg["heures_excusees_parallele"],
-            "heures_abs_justifiees": agg["heures_abs_justifiees"],
-            "heures_abs_non_justifiees": agg["heures_abs_non_justifiees"],
+            "heures_suivies": float(agg["heures_suivies"]),
+            "heures_excusees_parallele": float(agg["heures_excusees_parallele"]),
+            "heures_abs_justifiees": float(agg["heures_abs_justifiees"]),
+            "heures_abs_non_justifiees": float(agg["heures_abs_non_justifiees"]),
         }
     return breakdown
 
@@ -272,7 +296,7 @@ def _compute_global_report_data(
     heure_max: Optional[time],
 ):
     sessions = _sessions_in_scope(db, start, end, heure_min=heure_min, heure_max=heure_max)
-    heures_inscrites = float(sum(_session_duration_hours(s) for s in sessions))
+    heures_inscrites = _sum_session_hours(sessions)
     session_ids = [s.id for s in sessions]
 
     presences: List[Presence] = []
@@ -296,15 +320,15 @@ def _compute_student_report_data(
     ue_codes = [l.ue_code for l in ue_links]
     if not ue_codes:
         agg = {
-            "heures_suivies": 0.0,
-            "heures_excusees_parallele": 0.0,
-            "heures_abs_justifiees": 0.0,
-            "heures_abs_non_justifiees": 0.0,
+            "heures_suivies": ZERO_HOURS,
+            "heures_excusees_parallele": ZERO_HOURS,
+            "heures_abs_justifiees": ZERO_HOURS,
+            "heures_abs_non_justifiees": ZERO_HOURS,
         }
-        return [], 0.0, agg, {"CM": None, "TP": None}
+        return [], ZERO_HOURS, agg, {"CM": None, "TP": None}
 
     sessions = _sessions_in_scope(db, start, end, heure_min=heure_min, heure_max=heure_max, ue_codes=ue_codes)
-    heures_inscrites = float(sum(_session_duration_hours(s) for s in sessions))
+    heures_inscrites = _sum_session_hours(sessions)
     session_ids = [s.id for s in sessions]
 
     presences: List[Presence] = []
@@ -1060,7 +1084,7 @@ async def generate_global_report_by_ue(
     results: List[GlobalUeStats] = []
 
     for ue_code, ue_sessions in ue_sessions_map.items():
-        heures_inscrites = float(sum(_session_duration_hours(s) for s in ue_sessions))
+        heures_inscrites = _sum_session_hours(ue_sessions)
         session_ids = [s.id for s in ue_sessions]
 
         presences: List[Presence] = []
@@ -1106,7 +1130,7 @@ async def generate_global_report_by_bloc(
     sessions = _sessions_in_scope(db, start, end, heure_min=heure_min, heure_max=heure_max)
 
     ue_cache: Dict[str, Optional[UE]] = {}
-    bloc_stats: Dict[str, Dict[str, object]] = {}
+    bloc_stats: Dict[str, _BlocStatsBucket] = {}
 
     for s in sessions:
         ue_code = s.ue_code
@@ -1119,11 +1143,11 @@ async def generate_global_report_by_bloc(
 
         if bloc_key not in bloc_stats:
             bloc_stats[bloc_key] = {
-                "heures_inscrites": 0.0,
+                "heures_inscrites": ZERO_HOURS,
                 "session_ids": [],
             }
 
-        bloc_stats[bloc_key]["heures_inscrites"] += float(_session_duration_hours(s))
+        bloc_stats[bloc_key]["heures_inscrites"] += _to_decimal_hours(_session_duration_hours(s))
         bloc_stats[bloc_key]["session_ids"].append(s.id)
 
     # Présences agrégées par bloc
@@ -1139,7 +1163,7 @@ async def generate_global_report_by_bloc(
         results.append(
             GlobalBlocStats(
                 bloc=bloc_key,
-                heures_inscrites=float(data["heures_inscrites"]),
+                heures_inscrites=data["heures_inscrites"],
                 heures_suivies=agg["heures_suivies"],
                 heures_excusees_parallele=agg["heures_excusees_parallele"],
                 heures_abs_justifiees=agg["heures_abs_justifiees"],
@@ -1201,18 +1225,18 @@ async def generate_global_report_by_professor(
     if session_ids:
         presences = db.query(Presence).filter(Presence.session_id.in_(session_ids)).all()
 
-    presence_hours_by_session: Dict[str, Dict[str, float]] = {}
+    presence_hours_by_session: Dict[str, Dict[str, Decimal]] = {}
     for p in presences:
         entry = presence_hours_by_session.setdefault(
             p.session_id,
             {
-                "heures_suivies": 0.0,
-                "heures_excusees_parallele": 0.0,
-                "heures_abs_justifiees": 0.0,
-                "heures_abs_non_justifiees": 0.0,
+                "heures_suivies": ZERO_HOURS,
+                "heures_excusees_parallele": ZERO_HOURS,
+                "heures_abs_justifiees": ZERO_HOURS,
+                "heures_abs_non_justifiees": ZERO_HOURS,
             },
         )
-        h = float(p.heures_comptees or 0.0)
+        h = p.heures_comptees or ZERO_HOURS
         if p.status == PresenceStatusEnum.PRESENT:
             entry["heures_suivies"] += h
         elif p.status == PresenceStatusEnum.EXCUSE_PARALLELE:
@@ -1224,26 +1248,26 @@ async def generate_global_report_by_professor(
 
     results: List[GlobalProfessorStats] = []
     for prof_matricule, prof_ue_codes in ue_by_prof.items():
-        heures_inscrites = 0.0
-        heures_suivies = 0.0
-        heures_excusees_parallele = 0.0
-        heures_abs_justifiees = 0.0
-        heures_abs_non_justifiees = 0.0
+        heures_inscrites = ZERO_HOURS
+        heures_suivies = ZERO_HOURS
+        heures_excusees_parallele = ZERO_HOURS
+        heures_abs_justifiees = ZERO_HOURS
+        heures_abs_non_justifiees = ZERO_HOURS
 
         for ue_code in prof_ue_codes:
             count = teacher_counts.get(ue_code, 0)
             if count <= 0:
                 continue
-            weight = 1.0 / count
+            weight = Decimal("1") / Decimal(count)
             for s in sessions_by_ue.get(ue_code, []):
-                heures_inscrites += _session_duration_hours(s) * weight
+                heures_inscrites += _to_decimal_hours(_session_duration_hours(s)) * weight
                 agg = presence_hours_by_session.get(
                     s.id,
                     {
-                        "heures_suivies": 0.0,
-                        "heures_excusees_parallele": 0.0,
-                        "heures_abs_justifiees": 0.0,
-                        "heures_abs_non_justifiees": 0.0,
+                        "heures_suivies": ZERO_HOURS,
+                        "heures_excusees_parallele": ZERO_HOURS,
+                        "heures_abs_justifiees": ZERO_HOURS,
+                        "heures_abs_non_justifiees": ZERO_HOURS,
                     },
                 )
                 heures_suivies += agg["heures_suivies"] * weight
@@ -1251,7 +1275,7 @@ async def generate_global_report_by_professor(
                 heures_abs_justifiees += agg["heures_abs_justifiees"] * weight
                 heures_abs_non_justifiees += agg["heures_abs_non_justifiees"] * weight
 
-        if heures_inscrites == 0.0 and heures_suivies == 0.0 and heures_excusees_parallele == 0.0 and heures_abs_justifiees == 0.0 and heures_abs_non_justifiees == 0.0:
+        if heures_inscrites == ZERO_HOURS and heures_suivies == ZERO_HOURS and heures_excusees_parallele == ZERO_HOURS and heures_abs_justifiees == ZERO_HOURS and heures_abs_non_justifiees == ZERO_HOURS:
             continue
 
         prof = prof_by_id.get(prof_matricule)
@@ -1261,11 +1285,11 @@ async def generate_global_report_by_professor(
                 prof_matricule=prof_matricule,
                 prof_nom=prof.nom if prof else None,
                 prof_prenom=prof.prenom if prof else None,
-                heures_inscrites=heures_inscrites,
-                heures_suivies=heures_suivies,
-                heures_excusees_parallele=heures_excusees_parallele,
-                heures_abs_justifiees=heures_abs_justifiees,
-                heures_abs_non_justifiees=heures_abs_non_justifiees,
+                heures_inscrites=_to_decimal_hours(heures_inscrites),
+                heures_suivies=_to_decimal_hours(heures_suivies),
+                heures_excusees_parallele=_to_decimal_hours(heures_excusees_parallele),
+                heures_abs_justifiees=_to_decimal_hours(heures_abs_justifiees),
+                heures_abs_non_justifiees=_to_decimal_hours(heures_abs_non_justifiees),
             )
         )
 
@@ -1638,7 +1662,7 @@ async def generate_student_report_by_ue(
     results: List[StudentUeStatsForSecretariat] = []
 
     for ue_code, ue_sessions in ue_sessions_map.items():
-        heures_inscrites = float(sum(_session_duration_hours(s) for s in ue_sessions))
+        heures_inscrites = _sum_session_hours(ue_sessions)
         session_ids = [s.id for s in ue_sessions]
 
         presences: List[Presence] = []
@@ -1728,18 +1752,18 @@ async def generate_student_report_by_professor(
             .all()
         )
 
-    presence_hours_by_session: Dict[str, Dict[str, float]] = {}
+    presence_hours_by_session: Dict[str, Dict[str, Decimal]] = {}
     for p in presences:
         entry = presence_hours_by_session.setdefault(
             p.session_id,
             {
-                "heures_suivies": 0.0,
-                "heures_excusees_parallele": 0.0,
-                "heures_abs_justifiees": 0.0,
-                "heures_abs_non_justifiees": 0.0,
+                "heures_suivies": ZERO_HOURS,
+                "heures_excusees_parallele": ZERO_HOURS,
+                "heures_abs_justifiees": ZERO_HOURS,
+                "heures_abs_non_justifiees": ZERO_HOURS,
             },
         )
-        h = float(p.heures_comptees or 0.0)
+        h = p.heures_comptees or ZERO_HOURS
         if p.status == PresenceStatusEnum.PRESENT:
             entry["heures_suivies"] += h
         elif p.status == PresenceStatusEnum.EXCUSE_PARALLELE:
@@ -1770,26 +1794,26 @@ async def generate_student_report_by_professor(
 
     results: List[StudentProfessorStatsForSecretariat] = []
     for prof_matricule, prof_ue_codes in ue_by_prof.items():
-        heures_inscrites = 0.0
-        heures_suivies = 0.0
-        heures_excusees_parallele = 0.0
-        heures_abs_justifiees = 0.0
-        heures_abs_non_justifiees = 0.0
+        heures_inscrites = ZERO_HOURS
+        heures_suivies = ZERO_HOURS
+        heures_excusees_parallele = ZERO_HOURS
+        heures_abs_justifiees = ZERO_HOURS
+        heures_abs_non_justifiees = ZERO_HOURS
 
         for ue_code in prof_ue_codes:
             count = teacher_counts.get(ue_code, 0)
             if count <= 0:
                 continue
-            weight = 1.0 / count
+            weight = Decimal("1") / Decimal(count)
             for s in sessions_by_ue.get(ue_code, []):
-                heures_inscrites += _session_duration_hours(s) * weight
+                heures_inscrites += _to_decimal_hours(_session_duration_hours(s)) * weight
                 agg = presence_hours_by_session.get(
                     s.id,
                     {
-                        "heures_suivies": 0.0,
-                        "heures_excusees_parallele": 0.0,
-                        "heures_abs_justifiees": 0.0,
-                        "heures_abs_non_justifiees": 0.0,
+                        "heures_suivies": ZERO_HOURS,
+                        "heures_excusees_parallele": ZERO_HOURS,
+                        "heures_abs_justifiees": ZERO_HOURS,
+                        "heures_abs_non_justifiees": ZERO_HOURS,
                     },
                 )
                 heures_suivies += agg["heures_suivies"] * weight
@@ -1797,7 +1821,7 @@ async def generate_student_report_by_professor(
                 heures_abs_justifiees += agg["heures_abs_justifiees"] * weight
                 heures_abs_non_justifiees += agg["heures_abs_non_justifiees"] * weight
 
-        if heures_inscrites == 0.0 and heures_suivies == 0.0 and heures_excusees_parallele == 0.0 and heures_abs_justifiees == 0.0 and heures_abs_non_justifiees == 0.0:
+        if heures_inscrites == ZERO_HOURS and heures_suivies == ZERO_HOURS and heures_excusees_parallele == ZERO_HOURS and heures_abs_justifiees == ZERO_HOURS and heures_abs_non_justifiees == ZERO_HOURS:
             continue
 
         prof = prof_by_id.get(prof_matricule)
@@ -1808,11 +1832,11 @@ async def generate_student_report_by_professor(
                 prof_matricule=prof_matricule,
                 prof_nom=prof.nom if prof else None,
                 prof_prenom=prof.prenom if prof else None,
-                heures_inscrites=heures_inscrites,
-                heures_suivies=heures_suivies,
-                heures_excusees_parallele=heures_excusees_parallele,
-                heures_abs_justifiees=heures_abs_justifiees,
-                heures_abs_non_justifiees=heures_abs_non_justifiees,
+                heures_inscrites=_to_decimal_hours(heures_inscrites),
+                heures_suivies=_to_decimal_hours(heures_suivies),
+                heures_excusees_parallele=_to_decimal_hours(heures_excusees_parallele),
+                heures_abs_justifiees=_to_decimal_hours(heures_abs_justifiees),
+                heures_abs_non_justifiees=_to_decimal_hours(heures_abs_non_justifiees),
             )
         )
 
@@ -1870,7 +1894,7 @@ async def generate_student_report_by_bloc(
         presences_by_session.setdefault(p.session_id, []).append(p)
 
     ue_cache: Dict[str, Optional[UE]] = {}
-    bloc_stats: Dict[str, Dict[str, object]] = {}
+    bloc_stats: Dict[str, _BlocStatsBucket] = {}
 
     for s in sessions:
         ue_code = s.ue_code
@@ -1883,11 +1907,11 @@ async def generate_student_report_by_bloc(
 
         if bloc_key not in bloc_stats:
             bloc_stats[bloc_key] = {
-                "heures_inscrites": 0.0,
+                "heures_inscrites": ZERO_HOURS,
                 "session_ids": [],
             }
 
-        bloc_stats[bloc_key]["heures_inscrites"] += float(_session_duration_hours(s))
+        bloc_stats[bloc_key]["heures_inscrites"] += _to_decimal_hours(_session_duration_hours(s))
         bloc_stats[bloc_key]["session_ids"].append(s.id)
 
     results: List[StudentBlocStatsForSecretariat] = []
@@ -1903,7 +1927,7 @@ async def generate_student_report_by_bloc(
             StudentBlocStatsForSecretariat(
                 student_matricule=student_matricule,
                 bloc=bloc_key,
-                heures_inscrites=float(data["heures_inscrites"]),
+                heures_inscrites=data["heures_inscrites"],
                 heures_suivies=agg["heures_suivies"],
                 heures_excusees_parallele=agg["heures_excusees_parallele"],
                 heures_abs_justifiees=agg["heures_abs_justifiees"],

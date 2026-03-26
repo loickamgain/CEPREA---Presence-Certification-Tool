@@ -17,6 +17,7 @@ import ProfileScreen from "../screens/common/ProfileScreen";
 import type { ProfessorStackParamList, ProfessorTabParamList } from "../types/navigation";
 
 const Stack = createNativeStackNavigator<ProfessorStackParamList>();
+const CalendarStack = createNativeStackNavigator<ProfessorStackParamList>();
 const Tab = createBottomTabNavigator<ProfessorTabParamList>();
 
 function ProfessorStackNavigator() {
@@ -31,7 +32,7 @@ function ProfessorStackNavigator() {
       <Stack.Screen name="ProfessorDashboard" component={ProfessorDashboardScreen} options={{ title: "Tableau de bord" }} />
       <Stack.Screen name="ProfessorUes" component={ProfessorUesScreen} options={{ title: "Mes UE" }} />
       <Stack.Screen name="ProfessorUeEnroll" component={ProfessorUeEnrollScreen} options={{ title: "UE disponibles" }} />
-      <Stack.Screen name="ProfessorSessions" component={ProfessorSessionsScreen} options={{ title: "Mes sessions" }} />
+      <Stack.Screen name="ProfessorSessions" component={ProfessorSessionsScreen} options={{ title: "Calendrier" }} />
       <Stack.Screen name="ProfessorSessionCode" component={ProfessorSessionCodeScreen} options={{ title: "Code de session" }} />
       <Stack.Screen name="ProfessorSessionPresences" component={ProfessorSessionPresencesScreen} options={{ title: "Présences session" }} />
       <Stack.Screen name="ProfessorManualPresence" component={ProfessorManualPresenceScreen} options={{ title: "Présence manuelle" }} />
@@ -39,6 +40,24 @@ function ProfessorStackNavigator() {
       <Stack.Screen name="ProfessorJustifications" component={ProfessorJustificationsScreen} options={{ title: "Justificatifs" }} />
       <Stack.Screen name="ProfessorStatsByUe" component={ProfessorStatsByUeScreen} options={{ title: "Statistiques UE" }} />
     </Stack.Navigator>
+  );
+}
+
+function ProfessorCalendarStackNavigator() {
+  return (
+    <CalendarStack.Navigator
+      screenOptions={{
+        headerStyle: { backgroundColor: theme.colors.surface },
+        headerTitleStyle: { fontFamily: theme.typography.display, fontSize: 16 },
+        headerShadowVisible: false
+      }}
+    >
+      <CalendarStack.Screen name="ProfessorSessions" component={ProfessorSessionsScreen} options={{ title: "Calendrier" }} />
+      <CalendarStack.Screen name="ProfessorSessionCode" component={ProfessorSessionCodeScreen} options={{ title: "Code de session" }} />
+      <CalendarStack.Screen name="ProfessorSessionPresences" component={ProfessorSessionPresencesScreen} options={{ title: "Présences session" }} />
+      <CalendarStack.Screen name="ProfessorManualPresence" component={ProfessorManualPresenceScreen} options={{ title: "Présence manuelle" }} />
+      <CalendarStack.Screen name="ProfessorPresenceUpdate" component={ProfessorPresenceUpdateScreen} options={{ title: "Mise à jour présence" }} />
+    </CalendarStack.Navigator>
   );
 }
 
@@ -66,6 +85,14 @@ export function ProfessorTabs() {
         options={{
           title: "Stats UE",
           tabBarIcon: ({ color, size }) => <Ionicons name="analytics-outline" color={color} size={size} />
+        }}
+      />
+      <Tab.Screen
+        name="ProfessorCalendar"
+        component={ProfessorCalendarStackNavigator}
+        options={{
+          title: "Calendrier",
+          tabBarIcon: ({ color, size }) => <Ionicons name="calendar-outline" color={color} size={size} />
         }}
       />
       <Tab.Screen

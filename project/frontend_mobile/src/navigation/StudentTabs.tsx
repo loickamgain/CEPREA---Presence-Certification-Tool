@@ -15,6 +15,7 @@ import ProfileScreen from "../screens/common/ProfileScreen";
 import type { StudentStackParamList, StudentTabParamList } from "../types/navigation";
 
 const Stack = createNativeStackNavigator<StudentStackParamList>();
+const CalendarStack = createNativeStackNavigator<StudentStackParamList>();
 const Tab = createBottomTabNavigator<StudentTabParamList>();
 
 function StudentStackNavigator() {
@@ -27,13 +28,27 @@ function StudentStackNavigator() {
       }}
     >
       <Stack.Screen name="StudentDashboard" component={StudentDashboardScreen} options={{ title: "Tableau de bord" }} />
-      <Stack.Screen name="StudentSessions" component={StudentSessionsScreen} options={{ title: "Mes sessions" }} />
+      <Stack.Screen name="StudentSessions" component={StudentSessionsScreen} options={{ title: "Calendrier" }} />
       <Stack.Screen name="StudentUesAvailable" component={StudentUesAvailableScreen} options={{ title: "UE disponibles" }} />
       <Stack.Screen name="StudentUesMy" component={StudentUesMyScreen} options={{ title: "Mes UE" }} />
       <Stack.Screen name="StudentPresences" component={StudentPresencesScreen} options={{ title: "Mes présences" }} />
       <Stack.Screen name="StudentJustifications" component={StudentJustificationsScreen} options={{ title: "Justificatifs" }} />
       <Stack.Screen name="StudentStatsByUe" component={StudentStatsByUeScreen} options={{ title: "Statistiques UE" }} />
     </Stack.Navigator>
+  );
+}
+
+function StudentCalendarStackNavigator() {
+  return (
+    <CalendarStack.Navigator
+      screenOptions={{
+        headerStyle: { backgroundColor: theme.colors.surface },
+        headerTitleStyle: { fontFamily: theme.typography.display, fontSize: 16 },
+        headerShadowVisible: false
+      }}
+    >
+      <CalendarStack.Screen name="StudentSessions" component={StudentSessionsScreen} options={{ title: "Calendrier" }} />
+    </CalendarStack.Navigator>
   );
 }
 
@@ -69,6 +84,14 @@ export function StudentTabs() {
         options={{
           title: "Scanner",
           tabBarIcon: ({ color, size }) => <Ionicons name="qr-code-outline" color={color} size={size} />
+        }}
+      />
+      <Tab.Screen
+        name="StudentCalendar"
+        component={StudentCalendarStackNavigator}
+        options={{
+          title: "Calendrier",
+          tabBarIcon: ({ color, size }) => <Ionicons name="calendar-outline" color={color} size={size} />
         }}
       />
       <Tab.Screen

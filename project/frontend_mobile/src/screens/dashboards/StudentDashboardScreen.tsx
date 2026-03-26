@@ -102,13 +102,6 @@ export default function StudentDashboardScreen() {
           </View>
           <View style={styles.quickCell}>
             <QuickActionTile
-              label="Mes sessions"
-              icon="calendar-outline"
-              onPress={() => navigation.navigate("StudentSessions")}
-            />
-          </View>
-          <View style={styles.quickCell}>
-            <QuickActionTile
               label="UE disponibles"
               icon="library-outline"
               onPress={() => navigation.navigate("StudentUesAvailable")}

@@ -1,16 +1,22 @@
 # 1) Build React
-FROM node:20-alpine AS build
+# Variantes Pin Alpine pour réduire la surface CVE des étiquettes de base flottantes.
+FROM node:20-alpine3.21 AS build
 WORKDIR /app
 
-COPY frontend_web/package.json frontend_web/package-lock.json* ./
-RUN npm ci
+# Créez cette image à partir de la racine du dépôt afin que les paquets partagés soient disponibles.
+COPY project/frontend_web/package.json project/frontend_web/package-lock.json* ./
+RUN npm ci --no-audit --no-fund
 
-COPY frontend_web/ ./
+COPY project/frontend_web/ ./
+COPY packages/shared/ /packages/shared/
 RUN npm run build
 
 # 2) Serve with Nginx
-FROM nginx:alpine
-COPY nginx/default.conf /etc/nginx/conf.d/default.conf
+FROM nginx:stable-alpine-slim AS runtime
+RUN rm -f /etc/nginx/conf.d/default.conf
+COPY project/nginx/default.conf /etc/nginx/conf.d/default.conf
 
-# Vite -> dist ; CRA -> build (adapte si nécessaire)
+# Vite -> dist ; CRA -> build
 COPY --from=build /app/dist /usr/share/nginx/html
+
+EXPOSE 80

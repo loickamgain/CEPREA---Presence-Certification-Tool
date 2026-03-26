@@ -21,7 +21,7 @@ npm run start
 ### Expo Go (QR Code)
 
 Expo affiche un QR code dans le terminal. Ouvrez **Expo Go** sur le téléphone, puis scannez le QR code pour lancer l’application.
-Si vous passez par Docker, utilisez le mode tunnel (déjà configuré) pour que le QR soit accessible depuis le téléphone.
+Si vous passez par Docker sur un téléphone réel, définissez aussi `EXPO_PUBLIC_API_BASE_URL` avec l'IP LAN de votre machine pour que l'application puisse joindre l'API.
 
 ## Configuration API
 
@@ -44,6 +44,13 @@ Exemple PowerShell (Windows) pour téléphone réel :
 ```powershell
 $env:EXPO_PUBLIC_API_BASE_URL="http://<IP_DE_VOTRE_MACHINE>:8000/api"
 npx expo start -c
+```
+
+Exemple PowerShell (Windows) avec Docker depuis `project/` :
+
+```powershell
+$env:EXPO_PUBLIC_API_BASE_URL="http://<IP_DE_VOTRE_MACHINE>:8000/api"
+docker compose up frontend_mobile
 ```
 
 ## Architecture

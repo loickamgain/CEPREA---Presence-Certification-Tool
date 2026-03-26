@@ -50,7 +50,7 @@ services:
 
   frontend_web:
 
-    image: node:20-alpine
+    image: node:20.20-alpine3.23
     container_name: ceprea_frontend_web
     restart: unless-stopped
     working_dir: /app
@@ -82,7 +82,7 @@ services:
       - ./frontend_mobile:/app
       - /app/node_modules
     environment:
-      - EXPO_PUBLIC_API_BASE_URL=http://api:8000/api
+      - EXPO_PUBLIC_API_BASE_URL=${EXPO_PUBLIC_API_BASE_URL:-}
     depends_on:
       - api
 

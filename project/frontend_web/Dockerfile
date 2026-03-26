@@ -1,18 +1,18 @@
 # -----------------------------
 #  Image Node légère
 # -----------------------------
-FROM node:20-alpine
+FROM node:20.20-alpine3.23
 
 WORKDIR /app
 
-# Installer dépendances
-COPY package*.json ./
-RUN npm install
+# Installer les dependances de maniere reproductible
+COPY package.json package-lock.json ./
+RUN npm ci
 
-# Copier le code source React
+# Copier le code source Vite/React
 COPY . .
 
 EXPOSE 3000
 
-# Serveur DEV (Create React App)
+# Serveur de developpement Vite
 CMD ["npm", "start"]

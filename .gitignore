@@ -13,10 +13,14 @@ project/backend/__pycache__/
 
 # Pytest
 .pytest_cache/
+pytest-cache-files-*/
 .cache/
 
 # -------- NODE / REACT / REACT NATIVE --------
+node_modules/
+packages/shared/node_modules/
 project/frontend_web/node_modules/
+project/frontend_web/.vite/
 project/frontend_mobile/node_modules/
 project/frontend_mobile/.expo/
 project/frontend_mobile/.expo-shared/

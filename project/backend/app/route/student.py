@@ -7,6 +7,7 @@ Routes liées au rôle ETUDIANT dans CEPREA.
 # Standard library
 # ============================================================
 from datetime import datetime, date, time, timedelta, timezone
+from decimal import Decimal, ROUND_HALF_UP
 import uuid
 from typing import Dict, List, Optional
 
@@ -75,6 +76,7 @@ from app.schema.schema import (
 router = APIRouter()
 JUSTIFICATION_DELAY_DAYS = 7
 ABSENCE_NOTIFICATION_TYPES = ("ABSENCE_AUTO_RECORDED", "ABSENCE_RECORDED")
+ZERO_HOURS = Decimal("0.00")
 
 # ============================================================
 # Fonctions utilitaires de normalisation (cohérentes avec auth.py)
@@ -95,6 +97,19 @@ def _session_duration_hours(session: SessionModel) -> float:
     if end_dt < start_dt:
         end_dt += timedelta(days=1)
     return max((end_dt - start_dt).total_seconds() / 3600, 0.0)
+
+
+def _to_decimal_hours(value: Decimal | float | int) -> Decimal:
+    assert isinstance(value, (Decimal, float, int))
+    dec_value = value if isinstance(value, Decimal) else Decimal(str(value))
+    return dec_value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _sum_session_hours(sessions: List[SessionModel]) -> Decimal:
+    return sum(
+        (_to_decimal_hours(_session_duration_hours(session)) for session in sessions),
+        ZERO_HOURS,
+    )
 
 
 def _to_utc(dt: datetime) -> datetime:
@@ -158,8 +173,8 @@ def _apply_parallel_excuse_to_overlaps(
             .first()
         )
 
-        heures_comptees = _session_duration_hours(s)
-        assert heures_comptees >= 0.0
+        heures_comptees = _to_decimal_hours(_session_duration_hours(s))
+        assert heures_comptees >= Decimal("0.00")
 
         if presence:
             if presence.status in {PresenceStatusEnum.PRESENT, PresenceStatusEnum.ABSENCE_JUSTIFIEE}:
@@ -840,8 +855,8 @@ async def checkin_with_session_code(
             ),
         )
 
-    heures_comptees = _session_duration_hours(session)
-    assert heures_comptees >= 0.0
+    heures_comptees = _to_decimal_hours(_session_duration_hours(session))
+    assert heures_comptees >= Decimal("0.00")
 
     if presence:
         presence.status = PresenceStatusEnum.PRESENT
@@ -1082,11 +1097,11 @@ async def get_personal_stats(
     ue_codes = [l.ue_code for l in ue_links]
 
     if not ue_codes:
-        heures_inscrites = 0.0
-        heures_suivies = 0.0
-        heures_excusees_parallele = 0.0
-        heures_abs_justifiees = 0.0
-        heures_abs_non_justifiees = 0.0
+        heures_inscrites = ZERO_HOURS
+        heures_suivies = ZERO_HOURS
+        heures_excusees_parallele = ZERO_HOURS
+        heures_abs_justifiees = ZERO_HOURS
+        heures_abs_non_justifiees = ZERO_HOURS
     else:
         sessions = (
             db.query(SessionModel)
@@ -1106,7 +1121,7 @@ async def get_personal_stats(
             .all()
         )
 
-        heures_inscrites = float(sum(_session_duration_hours(s) for s in sessions))
+        heures_inscrites = _sum_session_hours(sessions)
         session_ids = [s.id for s in sessions]
 
         presences: List[Presence] = []
@@ -1120,14 +1135,14 @@ async def get_personal_stats(
                 .all()
             )
 
-        heures_suivies = 0.0
-        heures_excusees_parallele = 0.0
-        heures_abs_justifiees = 0.0
-        heures_abs_non_justifiees = 0.0
+        heures_suivies = ZERO_HOURS
+        heures_excusees_parallele = ZERO_HOURS
+        heures_abs_justifiees = ZERO_HOURS
+        heures_abs_non_justifiees = ZERO_HOURS
 
         for p in presences:
-            h = float(p.heures_comptees or 0.0)
-            assert h >= 0.0
+            h = p.heures_comptees or ZERO_HOURS
+            assert h >= ZERO_HOURS
             if p.status == PresenceStatusEnum.PRESENT:
                 heures_suivies += h
             elif p.status == PresenceStatusEnum.EXCUSE_PARALLELE:
@@ -1220,7 +1235,7 @@ async def get_personal_stats_by_ue(
     results: List[StudentUeStats] = []
 
     for ue_code, ue_sessions in ue_sessions_map.items():
-        heures_inscrites = float(sum(_session_duration_hours(s) for s in ue_sessions))
+        heures_inscrites = _sum_session_hours(ue_sessions)
         session_ids = [s.id for s in ue_sessions]
 
         presences: List[Presence] = []
@@ -1234,14 +1249,14 @@ async def get_personal_stats_by_ue(
                 .all()
             )
 
-        heures_suivies = 0.0
-        heures_excusees_parallele = 0.0
-        heures_abs_justifiees = 0.0
-        heures_abs_non_justifiees = 0.0
+        heures_suivies = ZERO_HOURS
+        heures_excusees_parallele = ZERO_HOURS
+        heures_abs_justifiees = ZERO_HOURS
+        heures_abs_non_justifiees = ZERO_HOURS
 
         for p in presences:
-            h = float(p.heures_comptees or 0.0)
-            assert h >= 0.0
+            h = p.heures_comptees or ZERO_HOURS
+            assert h >= ZERO_HOURS
             if p.status == PresenceStatusEnum.PRESENT:
                 heures_suivies += h
             elif p.status == PresenceStatusEnum.EXCUSE_PARALLELE:

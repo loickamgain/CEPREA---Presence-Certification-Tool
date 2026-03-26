@@ -15,7 +15,8 @@ const config: ExpoConfig = {
   icon: "./assets/icon.png",
 
   plugins: [
-    "expo-font"
+    "expo-font",
+    "@react-native-community/datetimepicker"
   ],
 
   splash: {
