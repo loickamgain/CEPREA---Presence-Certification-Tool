@@ -1,0 +1,918 @@
+\documentclass[11pt,a4paper]{article}
+
+% chktex-file 26
+% chktex-file 13
+% chktex-file 38
+% La ponctuation française utilise des espaces avant : ; ? !
+% Avec babel[french], l'espacement de fin de phrase ne nécessite pas de \@
+% Certains guillemets utilisés dans le texte sont valides en français
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Encodage et langue
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Mise en page
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{setspace}
+\usepackage{parskip}
+\usepackage{ragged2e}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Couleurs, liens et images
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{graphicx}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Tableaux et listes
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{enumitem}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Code source
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage{listings}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Configuration des liens PDF
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!50!black,
+  urlcolor=blue!50!black,
+  pdftitle={Guide de l'utilisateur CEPREA},
+  pdfauthor={Loïc Franck KAMGAIN MEUPIAP}
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% En-têtes et pieds de page
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textbf{Projet CEPREA}}
+\fancyhead[C]{\textbf{Guide de l'utilisateur}}
+\fancyhead[R]{\thepage}
+\fancyfoot[C]{\small \textit{Université de Namur, Bachelier en sciences informatiques}}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Réglages globaux
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\setstretch{1.1}
+\setlist[itemize]{topsep=2pt,itemsep=2pt}
+\setlist[enumerate]{topsep=2pt,itemsep=2pt}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Style des titres
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection.}{0.5em}{}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Style des blocs de code
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Informations du document
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\title{
+  \textbf{Guide de l'utilisateur pour le projet CEPREA}\\[0.5cm]
+  \large Documentation du projet de Certification de Présence aux Cours
+}
+\author{\textbf{Loïc Franck KAMGAIN MEUPIAP}}
+\date{
+  INFOB318 -- Individual Project (2025--2026)\\
+  Faculté d'informatique, Université de Namur, Belgique
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Début du document
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+\justifying
+\sloppy
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Page de garde
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{titlepage}
+    \thispagestyle{empty}
+    
+    \begin{center}
+        
+        % Logo en haut
+        \includegraphics[width=0.35\textwidth]{logo_unamur.png}
+        
+        \vfill
+        
+        % Titre centré verticalement
+        {\Huge \textbf{Guide de l'utilisateur pour le projet CEPREA}\par}
+        \vspace{0.7cm}
+        {\large Documentation du projet de Certification de Présence aux Cours\par}
+        
+        \vfill
+        
+        % Infos en bas
+        {\Large \textbf{Loïc Franck KAMGAIN MEUPIAP}\par}
+        \vspace{1cm}
+        
+        {\large INFOB318 -- Individual Project (2025--2026)\par}
+        {\large Université de Namur, Belgique\par}
+        
+        \vspace{1cm}
+        {\large \today\par}
+        
+    \end{center}
+\end{titlepage}
+\tableofcontents
+\newpage
+
+\section{Preambule}
+
+Ce document constitue le \textit{User's Guide} du projet CEPREA. Il est redige en suivant l'esprit du canevas demande dans le support de cours : il commence par expliquer ce qu'est le logiciel, poursuit avec les modalites d'installation, detaille ensuite l'utilisation du systeme, puis precise la forme retenue pour la documentation.
+
+L'objectif n'est pas seulement de lister des fonctionnalites, mais d'aider un utilisateur a comprendre le role du systeme, a savoir dans quel contexte il doit etre utilise, a identifier les operations correspondant a son profil, et a retrouver rapidement la bonne procedure lorsqu'il rencontre un besoin concret.
+
+CEPREA est un outil de certification de presence aux cours. Il centralise les seances, les presences, les justificatifs d'absence et les rapports administratifs. Il est concu pour etre utilise dans un contexte universitaire ou la presence peut devoir etre prouvee pour des besoins administratifs, de suivi ou de regularisation.
+
+\section{Présentation du logiciel}
+
+\subsection{Objectif du logiciel}
+
+CEPREA a ete concu pour repondre a un besoin administratif concret : certifier la presence des etudiants aux cours de maniere fiable, tracable et plus efficace que les feuilles papier. Dans une organisation academique, la gestion des presences peut rapidement devenir lourde, repetitive et peu securisee si elle repose uniquement sur des formulaires manuels ou des releves peu structures. Le projet vise donc a offrir une base commune pour tous les acteurs concernes.
+
+Concretement, le projet permet :
+
+\begin{itemize}
+  \item d'enregistrer les presences aux seances ;
+  \item d'associer les etudiants et les professeurs aux UE ;
+  \item de gerer les absences et leurs justificatifs ;
+  \item de produire des rapports utiles au secretariat ;
+  \item de conserver une trace des actions importantes pour permettre un suivi coherent.
+\end{itemize}
+
+Le systeme n'est pas pense comme une simple feuille de pointage numerique. Il structure le cycle complet de la presence : planification des seances, identification des personnes concernees, marquage de la presence, correction ou justification des absences, puis synthese administrative.
+
+\subsection{Principales fonctionnalites}
+
+Les fonctionnalites ne sont pas identiques pour tous les utilisateurs. Le logiciel est organise par roles afin que chaque acteur voie des ecrans et des actions adaptes a sa responsabilite.
+
+\subsubsection{Fonctionnalites communes}
+
+Quel que soit le role, un utilisateur authentifie peut acceder a un socle commun :
+
+\begin{itemize}
+  \item authentification par compte personnel ;
+  \item consultation du profil ;
+  \item mise a jour de la photo de profil ;
+  \item boite de reception pour les notifications systeme.
+\end{itemize}
+
+Ce socle commun permet d'uniformiser l'experience de base du systeme. Chaque utilisateur dispose de son identite, d'un espace personnel et d'une boite de reception, ce qui facilite la traçabilite et la communication autour des absences, justificatifs et traitements administratifs.
+
+\subsubsection{Fonctionnalites etudiant}
+
+L'etudiant dispose des fonctions qui lui permettent de consulter son parcours et de gerer ses presences :
+
+\begin{itemize}
+  \item consulter les UE disponibles ;
+  \item consulter les UE suivies ;
+  \item consulter les seances planifiees ;
+  \item marquer sa presence ;
+  \item consulter l'historique des presences ;
+  \item deposer un justificatif d'absence ;
+  \item consulter ses statistiques par periode et par UE.
+\end{itemize}
+
+La logique generale cote etudiant est simple : voir a quoi il est inscrit, comprendre quand ont lieu les seances, valider sa presence lorsqu'il participe a une seance, puis regulariser les absences eventuelles lorsqu'un empêchement legitime existe.
+
+\subsubsection{Fonctionnalites professeur}
+
+Le professeur dispose d'un ensemble de fonctions centrees sur le pilotage des seances et le controle des presences :
+
+\begin{itemize}
+  \item consulter les UE enseignees ;
+  \item consulter les seances liees a ses UE ;
+  \item generer un code ou un QR code de seance ;
+  \item consulter les presences d'une seance ;
+  \item encoder une presence manuellement ;
+  \item corriger une presence ;
+  \item approuver ou refuser un justificatif ;
+  \item consulter des statistiques par UE.
+\end{itemize}
+
+Le professeur agit a la fois comme controleur de presence et comme valideur de certaines regularisations. Son espace ne se limite donc pas au simple affichage des cours ; il devient aussi un point de verification et de correction.
+
+\subsubsection{Fonctionnalites secretariat}
+
+Le secretariat dispose des fonctions d'encadrement administratif :
+
+\begin{itemize}
+  \item creer, modifier et supprimer des UE ;
+  \item affecter des etudiants et des professeurs aux UE ;
+  \item creer, modifier et supprimer des seances ;
+  \item consulter globalement les presences ;
+  \item generer des rapports globaux et individuels ;
+  \item exporter des rapports en CSV et en PDF.
+\end{itemize}
+
+Le role du secretariat est central, car il relie la vision pedagogique et la vision administrative. Il ne se contente pas de consulter des donnees : il construit le cadre de fonctionnement du systeme, pilote les affectations et produit les rapports qui serviront aux traitements officiels.
+
+\subsubsection{Fonctionnalites administrateur}
+
+L'administrateur assure la gestion des comptes et la supervision generale :
+
+\begin{itemize}
+  \item creer des comptes ;
+  \item consulter les utilisateurs ;
+  \item activer, suspendre, refuser ou supprimer un compte ;
+  \item superviser l'etat general de la plateforme.
+\end{itemize}
+
+L'administrateur garantit que seules les personnes autorisees disposent d'un acces valide au systeme. Ce role est essentiel pour maintenir la coherence des comptes et le controle des acces.
+
+\subsection{Limites de CEPREA}
+
+Pour eviter toute ambiguite, il est important de preciser que CEPREA n'est pas :
+
+\begin{itemize}
+  \item un LMS complet ;
+  \item une plateforme de depot de notes ou de supports de cours ;
+  \item un systeme de visioconference ;
+  \item un ERP universitaire global.
+\end{itemize}
+
+Le logiciel est volontairement centre sur la certification de presence et les traitements qui en decoulent. Cette delimitation est importante, car elle explique certains choix de conception : l'outil n'a pas vocation a remplacer tous les logiciels du contexte universitaire, mais a traiter proprement un sous-probleme bien identifie.
+
+\subsection{Public cible}
+
+L'application s'adresse principalement a quatre types d'utilisateurs :
+
+\begin{itemize}
+  \item les etudiants ;
+  \item les professeurs ;
+  \item le secretariat ;
+  \item les administrateurs.
+\end{itemize}
+
+Les prerequis utilisateur sont raisonnables :
+
+\begin{itemize}
+  \item savoir se connecter a une application web ou mobile ;
+  \item comprendre la notion d'UE, de seance, de presence et de justificatif ;
+  \item disposer d'un navigateur moderne ou d'un telephone compatible avec l'application mobile.
+\end{itemize}
+
+Le logiciel vise donc un public reel d'utilisateurs non developpeurs. C'est pour cela que l'interface est decoupee par roles et que les operations essentielles sont accessibles par tableaux de bord et parcours courts.
+
+\subsection{Licence d'utilisation}
+
+Le depot contient une licence MIT. Le code source peut donc etre reutilise selon les conditions prevues par cette licence. Dans un cadre academique, cette information reste importante car elle clarifie les possibilites de reusage, de consultation et d'evolution du code source.
+
+\subsection{Mentions legales}
+
+\subsubsection{Vie privee}
+
+L'application manipule des donnees personnelles et academiques, notamment :
+
+\begin{itemize}
+  \item matricule ;
+  \item nom et prenom ;
+  \item adresse e-mail ;
+  \item photo de profil ;
+  \item historiques de presence ;
+  \item justificatifs ;
+  \item rapports et messages associes aux traitements.
+\end{itemize}
+
+L'acces a ces informations depend du role de l'utilisateur connecte. Un etudiant n'a pas la meme vision qu'un professeur, un professeur n'a pas les memes droits qu'un secretaire, et l'administrateur ne doit pas utiliser ses droits a d'autres fins que celles prevues par la gestion de la plateforme.
+
+\subsubsection{Bon usage}
+
+\begin{itemize}
+  \item les rapports exportes doivent etre relus avant usage administratif officiel ;
+  \item les justificatifs restent soumis a validation humaine ;
+  \item l'outil aide a la gestion, mais ne remplace pas les regles institutionnelles.
+\end{itemize}
+
+\section{Procédure d’installation}
+
+\subsection{Emplacement de l’application}
+
+Dans l'etat actuel du projet, CEPREA n'est pas distribue sous la forme d'un installateur classique de type \texttt{.exe}. Le logiciel est organise dans un depot de code source et peut etre lance selon plusieurs modes d'utilisation. Cette realite doit etre clairement indiquee, car elle repond a la question ``ou se trouve le package d'installation ?'' du support de cours.
+
+Le projet peut etre lance :
+
+\begin{itemize}
+  \item en mode developpement avec Docker Compose ;
+  \item en mode production avec Docker Compose et le fichier de production ;
+  \item localement sans Docker pour les developpeurs.
+\end{itemize}
+
+Adresses principales :
+
+\begin{itemize}
+  \item frontend web en developpement : \url{http://localhost:3000}
+  \item API et documentation Swagger : \url{http://localhost:8000/docs}
+  \item frontend web en production : \url{http://localhost/}
+\end{itemize}
+
+Pour un utilisateur final non technique, le plus simple consiste a utiliser une instance deja deployee. Pour un evaluateur, un enseignant ou un developpeur, le projet se recupere depuis le depot puis se lance dans le dossier \texttt{project/}.
+
+\subsection{Pre-requis}
+
+\subsubsection{Pour un utilisateur final}
+
+Un utilisateur final qui accede a une instance deja lancee a besoin de peu de prerequis :
+
+\begin{itemize}
+  \item un navigateur web recent ;
+  \item ou un telephone avec acces a l'application mobile ;
+  \item un compte CEPREA valide.
+\end{itemize}
+
+\subsubsection{Pour une installation locale}
+
+Pour installer et lancer le projet localement, les prerequis sont plus techniques :
+
+\begin{itemize}
+  \item Docker Desktop ou Docker Engine avec Compose ;
+  \item ou Python 3.12 et Node.js 20 pour un lancement sans Docker ;
+  \item un systeme Windows, Linux ou macOS.
+\end{itemize}
+
+Il faut egalement un acces reseau local suffisant pour joindre les ports exposes et assez d'espace disque pour les images Docker, les dependances Python et les dependances Node.js.
+
+\subsection{Composants necessaires}
+
+L'application repose sur plusieurs composants :
+
+\begin{itemize}
+  \item une API backend FastAPI ;
+  \item une base de donnees MySQL ;
+  \item une interface web React/Vite ;
+  \item une interface mobile Expo/React Native ;
+  \item en production, un serveur nginx pour le frontend web et le proxy API.
+\end{itemize}
+
+Autres pre-requis pratiques :
+
+\begin{itemize}
+  \item acces aux ports exposes par Docker ;
+  \item droits suffisants pour lancer des conteneurs ;
+  \item espace disque pour les images, dependances et volumes.
+\end{itemize}
+
+Cette decomposition explique pourquoi l'installation n'est pas reduite a un seul binaire. CEPREA est un petit ecosysteme applicatif compose de plusieurs services qui cooperent ensemble.
+
+\subsection{Ou placer les fichiers ?}
+
+Lorsque le projet est recupere localement, il faut conserver l'arborescence du depot telle quelle. Les commandes de lancement en mode Docker s'executent depuis le dossier \texttt{project/}, car c'est la que se trouvent les fichiers \texttt{docker-compose.yml} et \texttt{docker-compose.prod.yml}. Le backend, le frontend web et le frontend mobile sont chacun situes dans des sous-dossiers distincts.
+
+En pratique :
+
+\begin{itemize}
+  \item le code backend est dans \texttt{project/backend} ;
+  \item le code frontend web est dans \texttt{project/frontend\_web} ;
+  \item le code frontend mobile est dans \texttt{project/frontend\_mobile}.
+\end{itemize}
+
+\subsection{Quel logiciel utiliser pour lancer l'installation ?}
+
+Selon le mode choisi, l'outil de lancement n'est pas le meme :
+
+\begin{itemize}
+  \item pour Docker : le terminal avec \texttt{docker compose} ;
+  \item pour le backend sans Docker : Python et Uvicorn ;
+  \item pour le frontend web sans Docker : Node.js et \texttt{npm} ;
+  \item pour le frontend mobile sans Docker : Node.js, \texttt{npm} et Expo.
+\end{itemize}
+
+Pour l'application mobile sur un telephone, il faut en plus un environnement compatible Expo.
+
+\subsection{Quelles modifications apporter a l'environnement ?}
+
+Le projet utilise plusieurs variables d'environnement. Certaines sont lues automatiquement depuis des fichiers \texttt{.env}, \texttt{.env.dev} ou \texttt{.env.prod}. D'autres peuvent etre definies directement dans l'environnement shell ou via Docker Compose.
+
+Cela signifie que l'installation ne consiste pas uniquement a copier les fichiers : il faut aussi s'assurer que les variables de configuration pointent vers la bonne base de donnees, la bonne URL d'API et les bons secrets d'authentification.
+
+\subsection{Installation et lancement en developpement}
+
+Depuis le dossier \texttt{project/} :
+
+\begin{lstlisting}
+docker compose up --build
+\end{lstlisting}
+
+Ce mode demarre :
+
+\begin{itemize}
+  \item l'API ;
+  \item la base de donnees ;
+  \item Adminer ;
+  \item le frontend web ;
+  \item le frontend mobile.
+\end{itemize}
+
+Ce mode est le plus confortable pour le developpement, car il permet de demarrer tout l'environnement d'un seul coup. Le backend tourne en mode \texttt{reload}, le frontend web tourne avec Vite, et la base de donnees est accessible avec Adminer pour inspection.
+
+Services principaux :
+
+\begin{longtable}{>{\ttfamily}p{4cm}p{8cm}}
+\toprule
+Service & Adresse ou role \\
+\midrule
+frontend\_web & \url{http://localhost:3000} \\
+api & \url{http://localhost:8000} \\
+documentation API & \url{http://localhost:8000/docs} \\
+adminer & \url{http://localhost:8080} \\
+frontend\_mobile & Ports 8081, 19000, 19001, 19002 \\
+\bottomrule
+\end{longtable}
+
+Commandes utiles :
+
+\begin{lstlisting}
+docker compose down
+docker compose logs -f api
+docker compose logs -f frontend_web
+\end{lstlisting}
+
+\subsection{Installation et lancement en production}
+
+Depuis le dossier \texttt{project/} :
+
+\begin{lstlisting}
+docker compose -f docker-compose.prod.yml up -d --build
+\end{lstlisting}
+
+Ce mode demarre :
+
+\begin{itemize}
+  \item la base MySQL ;
+  \item l'API ;
+  \item le service web nginx.
+\end{itemize}
+
+Ce mode est plus proche d'un deploiement reel. Il n'inclut pas les outils de developpement inutiles en production, et il prepare le frontend web en version construite puis servie par nginx.
+
+Comportement important :
+
+\begin{itemize}
+  \item l'API execute les migrations Alembic au demarrage ;
+  \item le frontend web est build puis servi par nginx ;
+  \item nginx redirige \texttt{/api} vers le backend.
+\end{itemize}
+
+Commandes utiles :
+
+\begin{lstlisting}
+docker compose -f docker-compose.prod.yml down
+docker compose -f docker-compose.prod.yml logs -f api
+docker compose -f docker-compose.prod.yml logs -f web
+\end{lstlisting}
+
+\subsection{Installation sans Docker}
+
+Cette methode s'adresse surtout a un developpeur ou a un utilisateur avance qui souhaite lancer manuellement chaque composant.
+
+\subsubsection{Backend}
+
+\begin{lstlisting}
+cd project/backend
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
+\end{lstlisting}
+
+\subsubsection{Frontend web}
+
+\begin{lstlisting}
+cd project/frontend_web
+npm ci
+npm run start
+\end{lstlisting}
+
+\subsubsection{Frontend mobile}
+
+\begin{lstlisting}
+cd project/frontend_mobile
+npm ci
+npm run start
+\end{lstlisting}
+
+\subsection{Variables d'environnement utiles}
+
+\begin{longtable}{p{4.5cm}p{7.5cm}}
+\toprule
+Variable & Utilite \\
+\midrule
+\texttt{DB\_USER} & utilisateur de base de donnees \\
+\texttt{DB\_PASSWORD} & mot de passe de base de donnees \\
+\texttt{DB\_HOST} & hote MySQL \\
+\texttt{DB\_PORT} & port MySQL \\
+\texttt{DB\_NAME} & nom de la base \\
+\texttt{JWT\_SECRET} & secret JWT \\
+\texttt{SESSION\_CODE\_SECRET} & secret de signature des codes de seance \\
+\texttt{VITE\_API\_BASE\_URL} & URL de base du frontend web \\
+\texttt{EXPO\_PUBLIC\_API\_BASE\_URL} & URL de base du frontend mobile \\
+\bottomrule
+\end{longtable}
+
+\section{Comment l'utiliser ?}
+
+Cette section suit la logique attendue dans le support : vue par fonctionnalites, demarrage rapide, cas d'utilisation, tutoriel de prise en main, gestion des erreurs et FAQ.
+
+\subsection{Demarrage rapide}
+
+Pour une prise en main rapide :
+
+\begin{enumerate}
+  \item se connecter avec son compte ;
+  \item verifier son profil et son role ;
+  \item ouvrir son tableau de bord ;
+  \item utiliser le module principal correspondant a son besoin.
+\end{enumerate}
+
+Correspondance par role :
+
+\begin{longtable}{p{3cm}p{9cm}}
+\toprule
+Role & Modules prioritaires \\
+\midrule
+Etudiant & Mes UE, Sessions, Check-in, Justifications, Statistiques \\
+Professeur & Mes sessions, Code de seance, Presences, Justificatifs \\
+Secretariat & UE, Sessions, Presences, Rapports \\
+Administrateur & Utilisateurs, Tableau de bord \\
+\bottomrule
+\end{longtable}
+
+Cette entree rapide est utile pour un utilisateur qui ouvre l'application pour la premiere fois et ne sait pas encore comment se reperer. Elle ne remplace pas les autres sections plus detaillees, mais sert de point d'acces immediat.
+
+\subsection{Utilisation par fonctionnalites}
+
+\subsubsection{Connexion}
+
+\begin{enumerate}
+  \item saisir l'identifiant et le mot de passe ;
+  \item valider le formulaire ;
+  \item etre redirige vers l'espace lie au role.
+\end{enumerate}
+
+La connexion conditionne l'ensemble du reste de l'experience. Une fois authentifie, l'utilisateur n'accede qu'aux fonctions autorisees pour son role.
+
+\subsubsection{Profil}
+
+Le profil permet de consulter :
+
+\begin{itemize}
+  \item matricule ;
+  \item nom et prenom ;
+  \item e-mail ;
+  \item role ;
+  \item statut du compte.
+\end{itemize}
+
+Il permet aussi de mettre a jour la photo de profil. Cette fonctionnalite semble secondaire, mais elle contribue a l'identification visuelle des utilisateurs dans une application ou plusieurs roles coexistent.
+
+\subsubsection{Boite de reception}
+
+La boite de reception centralise les messages automatiques :
+
+\begin{itemize}
+  \item validation de compte ;
+  \item absence enregistree ;
+  \item justification approuvee ;
+  \item justification refusee ;
+  \item informations liees au suivi administratif.
+\end{itemize}
+
+Elle joue un role important dans le suivi des actions. L'utilisateur n'a pas besoin de parcourir toute l'application pour savoir qu'un evenement important est survenu.
+
+\subsection{Utilisation par cas d'utilisation}
+
+\subsubsection{Cas 1 : un etudiant marque sa presence}
+
+Sur le web :
+
+\begin{enumerate}
+  \item ouvrir le module \texttt{Check-in} ;
+  \item selectionner une seance du jour ;
+  \item saisir le code fourni par le professeur ;
+  \item valider.
+\end{enumerate}
+
+Sur mobile :
+
+\begin{enumerate}
+  \item ouvrir l'ecran de scan ;
+  \item autoriser la camera si necessaire ;
+  \item scanner le QR code ;
+  \item ou saisir manuellement le code alphanumerique.
+\end{enumerate}
+
+Regles importantes :
+
+\begin{itemize}
+  \item l'etudiant doit etre inscrit a l'UE ;
+  \item le code doit etre encore valide ;
+  \item une meme presence ne peut pas etre enregistree deux fois.
+\end{itemize}
+
+\subsubsection{Cas 2 : un etudiant depose un justificatif}
+
+\begin{enumerate}
+  \item ouvrir \texttt{Justifications} ;
+  \item choisir l'absence concernee ;
+  \item selectionner le type de justificatif ;
+  \item ajouter un intitule ;
+  \item joindre la piece justificative ;
+  \item envoyer le justificatif.
+\end{enumerate}
+
+Le systeme conserve ensuite l'historique avec un etat :
+
+\begin{itemize}
+  \item en attente ;
+  \item approuve ;
+  \item refuse.
+\end{itemize}
+
+Cette fonctionnalite est importante car elle fait le lien entre l'observation brute d'une absence et sa regularisation administrative.
+
+\subsubsection{Cas 3 : un professeur controle une seance}
+
+\begin{enumerate}
+  \item ouvrir \texttt{Mes sessions} ;
+  \item choisir la seance concernee ;
+  \item generer un code actif ;
+  \item afficher le code ou le QR code aux etudiants ;
+  \item consulter les presences de la seance.
+\end{enumerate}
+
+Le professeur peut ensuite :
+
+\begin{itemize}
+  \item encoder une presence manuellement ;
+  \item modifier une presence ;
+  \item revoquer un code de seance ;
+  \item traiter un justificatif.
+\end{itemize}
+
+\subsubsection{Cas 4 : le secretariat genere un rapport}
+
+\begin{enumerate}
+  \item ouvrir \texttt{Rapports} ;
+  \item choisir le type de rapport ;
+  \item selectionner la periode ou l'etudiant ;
+  \item lancer la generation ;
+  \item consulter la synthese ;
+  \item exporter en CSV ou PDF si necessaire.
+\end{enumerate}
+
+Cette procedure est au coeur de la finalite administrative du logiciel, car elle produit une vue consolidée et exploitable.
+
+\subsubsection{Cas 5 : l'administrateur traite une inscription}
+
+\begin{enumerate}
+  \item ouvrir \texttt{Gestion des utilisateurs} ;
+  \item rechercher un compte en attente ;
+  \item consulter la fiche ;
+  \item activer, suspendre, refuser ou supprimer le compte.
+\end{enumerate}
+
+\subsection{Tutoriel de prise en main progressive}
+
+\subsubsection{En 10 minutes}
+
+En dix minutes, un nouvel utilisateur peut :
+
+\begin{itemize}
+  \item se connecter ;
+  \item identifier son role ;
+  \item consulter son profil ;
+  \item ouvrir son tableau de bord ;
+  \item repérer les modules essentiels lies a son role.
+\end{itemize}
+
+\subsubsection{En 30 minutes}
+
+En trente minutes, un etudiant peut :
+
+\begin{itemize}
+  \item consulter ses UE ;
+  \item consulter ses seances ;
+  \item effectuer un check-in ;
+  \item ouvrir l'historique de ses presences ;
+  \item identifier le module de justification d'absence.
+\end{itemize}
+
+Dans le meme intervalle, un professeur peut :
+
+\begin{itemize}
+  \item ouvrir ses UE ;
+  \item acceder a ses seances ;
+  \item generer un code de seance ;
+  \item consulter les presences associees.
+\end{itemize}
+
+\subsubsection{En 1 heure}
+
+En une heure, un utilisateur peut commencer a maitriser son parcours principal :
+
+\begin{itemize}
+  \item l'etudiant comprend le cycle complet presence $\rightarrow$ absence $\rightarrow$ justificatif ;
+  \item le professeur comprend le cycle generation du code $\rightarrow$ verification $\rightarrow$ correction ;
+  \item le secretariat comprend le cycle UE $\rightarrow$ seances $\rightarrow$ presences $\rightarrow$ rapports ;
+  \item l'administrateur comprend le cycle inscription $\rightarrow$ validation $\rightarrow$ supervision.
+\end{itemize}
+
+\subsection{Utilisation par role}
+
+\subsubsection{Etudiant}
+
+Modules principaux :
+
+\begin{itemize}
+  \item UE disponibles ;
+  \item Mes UE ;
+  \item Sessions ;
+  \item Mes presences ;
+  \item Check-in ;
+  \item Justifications ;
+  \item Statistiques par UE.
+\end{itemize}
+
+L'etudiant utilise essentiellement CEPREA comme outil de suivi personnel et de regularisation.
+
+\subsubsection{Professeur}
+
+Modules principaux :
+
+\begin{itemize}
+  \item Mes UE ;
+  \item Mes sessions ;
+  \item Code de seance ;
+  \item Presences d'une session ;
+  \item Presence manuelle ;
+  \item Justificatifs ;
+  \item Statistiques par UE.
+\end{itemize}
+
+Le professeur utilise surtout l'application pendant ou autour des seances.
+
+\subsubsection{Secretariat}
+
+Modules principaux :
+
+\begin{itemize}
+  \item UE ;
+  \item Affectation etudiants ;
+  \item Affectation professeurs ;
+  \item Sessions ;
+  \item Presences ;
+  \item Rapports.
+\end{itemize}
+
+Le secretariat utilise l'application comme outil de gestion et d'exploitation transversale.
+
+\subsubsection{Administrateur}
+
+Modules principaux :
+
+\begin{itemize}
+  \item Tableau de bord ;
+  \item Gestion des utilisateurs ;
+  \item Fiche utilisateur ;
+  \item Modification utilisateur.
+\end{itemize}
+
+\subsection{Que faire en cas d'erreur ?}
+
+\subsubsection{Probleme de connexion}
+
+Verifier :
+
+\begin{itemize}
+  \item que l'API est demarree ;
+  \item que le mot de passe est correct ;
+  \item que le compte n'est pas refuse ou suspendu.
+\end{itemize}
+
+\subsubsection{Code de seance refuse}
+
+Causes probables :
+
+\begin{itemize}
+  \item code expire ;
+  \item code invalide ;
+  \item etudiant non inscrit a l'UE ;
+  \item presence deja enregistree.
+\end{itemize}
+
+\subsubsection{Justificatif refuse}
+
+Causes probables :
+
+\begin{itemize}
+  \item delai depasse ;
+  \item justificatif insuffisant ;
+  \item piece manquante ou incorrecte ;
+  \item tentative de justification d'une presence deja marquee comme presente.
+\end{itemize}
+
+\subsection{FAQ}
+
+\subsubsection*{Puis-je utiliser CEPREA sur mobile ?}
+Oui, une application mobile Expo/React Native est prevue.
+
+\subsubsection*{Puis-je scanner un QR code ou saisir un code manuellement ?}
+Oui, le mobile propose les deux modes.
+
+\subsubsection*{Les absences peuvent-elles etre generees automatiquement ?}
+Oui, le backend peut creer automatiquement des absences sur les seances terminees sans presence enregistree.
+
+\subsubsection*{Puis-je exporter un rapport ?}
+Oui, le secretariat peut exporter certains rapports en CSV et en PDF.
+
+\section{Quel artefact, support ou forme ?}
+
+\subsection{Forme actuelle de la documentation}
+
+Cette documentation est fournie sous forme de source LaTeX afin d'etre compilee facilement sur Overleaf et exportee en PDF. Ce choix est adapte a un contexte academique dans lequel la qualite de mise en page, la portabilite et l'impression en PDF sont importantes.
+
+Fichiers associes :
+
+\begin{itemize}
+  \item \texttt{doc/sources/user/user-guide.tex}
+  \item \texttt{doc/sources/programmer/programmer-guide.tex}
+  \item \texttt{doc/PDFs/} pour les PDF cibles
+\end{itemize}
+
+\subsection{Supports possibles}
+
+A partir de cette source, la documentation peut etre diffusee sous plusieurs formes :
+
+\begin{itemize}
+  \item PDF ;
+  \item document imprime ;
+  \item depot versionne ;
+  \item integration future dans un site documentaire.
+\end{itemize}
+
+\subsection{Versionnement}
+
+La documentation doit suivre les versions du logiciel. Toute evolution importante du backend, des ecrans ou des flux metier doit entrainer une mise a jour du guide.
+
+\section{Glossaire}
+
+\begin{description}
+  \item[UE] Unite d'enseignement.
+  \item[Seance] Occurrence planifiee d'un cours, de type CM ou TP.
+  \item[Check-in] Action par laquelle l'etudiant marque sa presence.
+  \item[Justificatif] Piece et informations fournies pour regulariser une absence.
+  \item[Rapport] Synthese administrative produite sur une periode donnee.
+\end{description}
+
+\section{Bibliographie}
+
+\begin{itemize}
+  \item Cahier des charges CEPREA.
+  \item README du projet.
+  \item Support de cours sur la documentation logicielle.
+\end{itemize}
+
+\section{Annexes}
+
+\subsection{Rappel des principaux points d'entree}
+
+\begin{itemize}
+  \item Web developpement : \url{http://localhost:3000}
+  \item API : \url{http://localhost:8000}
+  \item Documentation API : \url{http://localhost:8000/docs}
+  \item Adminer : \url{http://localhost:8080}
+\end{itemize}
+
+\section{Conclusion}
+
+CEPREA est une application orientee roles qui couvre tout le cycle de gestion des presences : preparation des seances, validation, justification, supervision et reporting. Ce guide utilisateur suit le canevas demande dans le support de cours, mais il essaie aussi d'aller plus loin en expliquant le contexte d'usage, les parcours typiques et les intentions derriere les ecrans proposes a chaque acteur.
+
+
+\end{document}

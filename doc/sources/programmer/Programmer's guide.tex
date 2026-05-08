@@ -1,0 +1,1027 @@
+\documentclass[11pt,a4paper]{article}
+
+% chktex-file 26
+% chktex-file 13
+% chktex-file 38
+% La ponctuation française utilise des espaces avant : ; ? !
+% Avec babel[french], l'espacement de fin de phrase ne nécessite pas de \@
+% Certains guillemets utilisés dans le texte sont valides en français
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Encodage et langue
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french,english]{babel}
+\usepackage{lmodern}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Mise en page
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{setspace}
+\usepackage{parskip}
+\usepackage{ragged2e}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage[english]{babel}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Couleurs, liens et images
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{graphicx}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Tableaux et listes
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{booktabs}
+\usepackage{enumitem}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Code source
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\usepackage{listings}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Configuration des liens PDF
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!50!black,
+  urlcolor=blue!50!black,
+  pdftitle={Guide du programmeur CEPREA},
+  pdfauthor={Loïc Franck KAMGAIN MEUPIAP}
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% En-têtes et pieds de page
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textbf{Projet CEPREA}}
+\fancyhead[C]{\textbf{Guide du programmeur}}
+\fancyhead[R]{\thepage}
+\fancyfoot[C]{\small \textit{Université de Namur, Bachelier en sciences informatiques}}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Réglages globaux
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\setstretch{1.1}
+\setlist[itemize]{topsep=2pt,itemsep=2pt}
+\setlist[enumerate]{topsep=2pt,itemsep=2pt}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Style des titres
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection.}{0.5em}{}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Style des blocs de code
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\lstset{
+  basicstyle=\ttfamily\small,
+  breaklines=true,
+  frame=single,
+  columns=fullflexible
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Informations du document
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\title{
+  \textbf{Guide du programmeur pour le projet CEPREA}\\[0.5cm]
+  \large Documentation du projet de Certification de Présence aux Cours
+}
+\author{\textbf{Loïc Franck KAMGAIN MEUPIAP}}
+\date{
+  INFOB318 -- Individual Project (2025--2026)\\
+  Faculté d'informatique, Université de Namur, Belgique
+}
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Début du document
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{document}
+\justifying
+\sloppy
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% Page de garde
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{titlepage}
+    \thispagestyle{empty}
+    
+    \begin{center}
+        
+        % Logo en haut
+        \includegraphics[width=0.35\textwidth]{logo_unamur.png}
+        
+        \vfill
+        
+        % Titre centré verticalement
+        {\Huge \textbf{Guide du programmeur pour le projet CEPREA}\par}
+        \vspace{0.7cm}
+        {\large Documentation du projet de Certification de Présence aux Cours\par}
+        
+        \vfill
+        
+        % Infos en bas
+        {\Large \textbf{Loïc Franck KAMGAIN MEUPIAP}\par}
+        \vspace{1cm}
+        
+        {\large INFOB318 -- Projet Individuel (2025--2026)\par}
+        {\large Université de Namur, Belgique\par}
+        
+        \vspace{1cm}
+        {\large \today\par}
+        
+    \end{center}
+\end{titlepage}
+\tableofcontents
+\newpage
+
+\section{Preambule}
+Le projet \textbf{CEPREA (Certification de Présence aux Cours)} s’inscrit dans une démarche de digitalisation des processus académiques visant à automatiser, sécuriser et fiabiliser la gestion des présences étudiantes.
+
+Ce système repose sur une architecture modulaire composée d’un \textbf{back-end API REST sécurisé}, d’un \textbf{front-end web moderne} et d’une \textbf{application mobile dédiée}, permettant une interaction fluide entre les différents acteurs : étudiants, professeurs et personnel administratif.
+
+L’objectif principal est de garantir une \textbf{traçabilité rigoureuse des présences}, tout en limitant les fraudes grâce à des mécanismes avancés tels que les \textbf{codes QR dynamiques}, les \textbf{signatures sécurisées} et les \textbf{contrôles temporels}.
+
+Le guide du programmeur repond d'abord a la question ``par ou commencer ?'', puis propose plusieurs points de vue complementaires : architecture globale, arborescence, choix technologiques, base de donnees, dockerisation, commandes utiles, ouverture pour les developpeurs, puis bilan explicite du cahier des charges fonctionnel.
+
+\section{Point de départ}
+
+\subsection{Référencement des sources}
+
+Les sources applicatives sont dans le dossier \texttt{project/}.
+
+\begin{itemize}
+  \item \texttt{project/backend} : API FastAPI, logique metier, acces a la base, migrations ;
+  \item \texttt{project/frontend\_web} : interface web React/Vite ;
+  \item \texttt{project/frontend\_mobile} : interface mobile Expo/React Native ;
+  \item \texttt{packages/shared} : client API partage et types TypeScript ;
+  \item \texttt{tests} : tests unitaires et de regression.
+\end{itemize}
+
+\subsection{Accès à la documentation}
+
+\begin{itemize}
+  \item \texttt{README.md} : vue generale ;
+  \item \texttt{documents/} : cahier des charges, UML, audits, notes ;
+  \item \texttt{doc/sources/} : sources des guides ;
+  \item \texttt{doc/PDFs/} : PDF finaux.
+\end{itemize}
+
+\subsection{Référencement du cahier des charges}
+
+\begin{itemize}
+  \item \texttt{documents/cahier\_de\_charges\_CEPREA.pdf}
+\end{itemize}
+
+\subsection{Developpeur et commanditaire}
+
+\begin{itemize}
+  \item etudiant developpeur : Loic Franck KAMGAIN MEUPIAP ;
+  \item client ou commanditaire : Jean-Marie Jacquet ;
+  \item cadre : INFOB318, Universite de Namur.
+\end{itemize}
+
+\subsection{Environnement de developpement}
+
+\subsubsection{Backend}
+
+\begin{itemize}
+  \item Python 3.12 ;
+  \item FastAPI ;
+  \item SQLAlchemy ;
+  \item Alembic ;
+  \item MySQL ;
+  \item pytest.
+\end{itemize}
+
+\subsubsection{Frontend web}
+
+\begin{itemize}
+  \item Node.js 20 ;
+  \item React ;
+  \item TypeScript ;
+  \item Vite.
+\end{itemize}
+
+\subsubsection{Frontend mobile}
+
+\begin{itemize}
+  \item Expo ;
+  \item React Native ;
+  \item navigation mobile ;
+  \item acces camera pour le scan.
+\end{itemize}
+
+\subsubsection{Infrastructure}
+
+\begin{itemize}
+  \item Docker ;
+  \item Docker Compose ;
+  \item nginx en production.
+\end{itemize}
+
+Le projet ne depend pas d'un IDE precis. L'essentiel est de disposer d'un terminal, de Docker et, pour un lancement hors conteneurs, des runtimes Python et Node.js. En l'etat actuel du depot, il n'existe pas encore de pipeline CI formel ; la verification repose donc surtout sur les tests locaux.
+
+\subsection{Variables d'environnement et configuration}
+
+La configuration du projet est distribuee entre le backend, les frontends et les fichiers Compose. Cote backend, le module \texttt{app/core/config.py} charge automatiquement les fichiers \texttt{.env}, \texttt{.env.dev} et \texttt{.env.prod} s'ils existent, sans ecraser les variables deja presentes dans l'environnement. Cette priorite est importante : elle permet de garder un comportement souple en local tout en laissant Docker ou un serveur de production imposer explicitement ses propres valeurs.
+
+\begin{longtable}{p{4.2cm}p{2.7cm}p{5.6cm}}
+\toprule
+Variable & Portee & Role dans le projet \\
+\midrule
+\endhead
+\texttt{DB\_USER} & Backend / Alembic & Definit l'utilisateur MySQL utilise par l'application et les migrations. \\
+\texttt{DB\_PASSWORD} & Backend / Alembic & Mot de passe associe a la connexion MySQL. \\
+\texttt{DB\_HOST} & Backend / Alembic & Hote MySQL. En Docker, la valeur attendue est generalement \texttt{db} ; hors Docker, on utilise souvent \texttt{localhost}. \\
+\texttt{DB\_PORT} & Backend / Alembic & Port de connexion a MySQL, par defaut \texttt{3306}. \\
+\texttt{DB\_NAME} & Backend / Alembic & Nom logique de la base CEPREA. \\
+\texttt{JWT\_SECRET} & Backend securite & Secret utilise pour signer et verifier les jetons JWT. Cette valeur doit etre remplacee en production. \\
+\texttt{ACCESS\_TOKEN\_EXPIRE\_MINUTES} & Backend securite & Duree de vie des access tokens JWT ; le depot utilise actuellement une valeur par defaut de 480 minutes. \\
+\texttt{SESSION\_CODE\_SECRET} & Backend securite / pointage & Secret utilise pour signer les codes ou QR codes de seance et verifier leur authenticite. \\
+\texttt{AUTO\_INIT\_DB} & Backend demarrage & Active ou non l'initialisation automatique du schema au demarrage de FastAPI. Pratique en local, mais a encadrer en production. \\
+\texttt{AUTO\_ABSENCE\_ENABLED} & Backend metier & Active la boucle automatique de creation des absences apres les seances terminees. \\
+\texttt{AUTO\_ABSENCE\_INTERVAL\_SECONDS} & Backend metier & Definit la frequence d'execution de la tache de fond de gestion des absences. \\
+\texttt{AUTO\_ABSENCE\_LOOKBACK\_DAYS} & Backend metier & Nombre de jours d'historique que la tache auto-absence rebalaye pour retrouver les seances concernees. \\
+\texttt{AUTO\_ABSENCE\_GRACE\_MINUTES} & Backend metier & Marge de tolerance appliquee avant de considerer qu'une seance doit etre traitee pour absence. \\
+\texttt{VITE\_API\_BASE\_URL} & Frontend web & URL de base de l'API consommee par l'application web. En production, le build web utilise \texttt{/api}. \\
+\texttt{EXPO\_PUBLIC\_API\_BASE\_URL} & Frontend mobile & URL de base de l'API pour l'application mobile Expo ; elle doit pointer vers une adresse accessible depuis le telephone ou l'emulateur. \\
+\bottomrule
+\end{longtable}
+
+Au-dela de la simple liste des variables, il faut comprendre leur impact sur la reprise du projet. Une erreur de \texttt{DB\_HOST} ou de \texttt{DB\_NAME} empechera l'application et Alembic de converger vers la meme base. Une mauvaise valeur de \texttt{JWT\_SECRET} invalidera tous les tokens deja emis. Une valeur incoherente de \texttt{VITE\_API\_BASE\_URL} ou \texttt{EXPO\_PUBLIC\_API\_BASE\_URL} donnera l'impression que ``le frontend ne marche pas'', alors que le probleme vient en realite de la couche de configuration.
+
+\subsection{Mise en œuvre : lancement, tests et déploiement}
+
+\subsubsection{Developpement Docker}
+
+\begin{lstlisting}
+cd project
+docker compose up --build
+\end{lstlisting}
+
+\subsubsection{Production Docker}
+
+\begin{lstlisting}
+cd project
+docker compose -f docker-compose.prod.yml up -d --build
+\end{lstlisting}
+
+\subsubsection{Lancement sans Docker}
+
+\paragraph{Backend}
+\begin{lstlisting}
+cd project/backend
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
+\end{lstlisting}
+
+\paragraph{Frontend web}
+\begin{lstlisting}
+cd project/frontend_web
+npm ci
+npm run start
+\end{lstlisting}
+
+\paragraph{Frontend mobile}
+\begin{lstlisting}
+cd project/frontend_mobile
+npm ci
+npm run start
+\end{lstlisting}
+
+\subsubsection{Tests}
+
+\begin{lstlisting}
+python -m pytest
+python -m pytest -m unit
+python -m pytest -m regression
+\end{lstlisting}
+
+\section{Mise en perspective}
+
+\subsection{Vue top-down de l'architecture}
+
+CEPREA est une application multi-composants orientee API. Le backend FastAPI constitue le coeur du systeme. Les clients web et mobile reutilisent une meme logique metier centralisee plutot que de dupliquer des traitements sensibles dans chaque interface.
+
+\begin{enumerate}
+  \item le frontend web et le frontend mobile dialoguent avec l'API REST ;
+  \item l'API expose des routes separees par role ;
+  \item SQLAlchemy manipule MySQL ;
+  \item une tache de fond gere les absences automatiques ;
+  \item le secretariat produit rapports et exports ;
+  \item nginx sert le frontend web et proxyfie \texttt{/api} en production.
+\end{enumerate}
+
+\subsection{Arborescence commentee du projet}
+
+\begin{lstlisting}
+2526_INFOB318_CEPREA/
+|-- doc/
+|   |-- PDFs/
+|   `-- sources/
+|-- documents/
+|-- packages/shared/
+|-- project/
+|   |-- backend/
+|   |   |-- alembic/
+|   |   `-- app/
+|   |       |-- core/
+|   |       |-- database/
+|   |       |-- route/
+|   |       `-- schema/
+|   |-- frontend_web/
+|   |   |-- src/
+|   |   `-- nginx/
+|   |-- frontend_mobile/
+|   |   `-- src/
+|   |-- nginx/
+|   |-- docker-compose.yml
+|   `-- docker-compose.prod.yml
+`-- tests/
+\end{lstlisting}
+
+Cette arborescence se comprend facilement parce qu'elle suit les grands blocs fonctionnels du projet : backend, frontends, documentation, tests et infrastructure.
+
+\subsection{Responsabilites des dossiers principaux}
+
+\begin{itemize}
+  \item \texttt{project/backend/app/core} : configuration, securite, dependances, auto-absences ;
+  \item \texttt{project/backend/app/database} : connexion base, seed, import ADE, fichiers de donnees ;
+  \item \texttt{project/backend/app/route} : routes metier separees par role ;
+  \item \texttt{project/backend/app/schema} : modeles SQLAlchemy et schemas Pydantic ;
+  \item \texttt{project/frontend\_web/src} : pages, auth, appels API, composants et routeur ;
+  \item \texttt{project/frontend\_mobile/src} : navigation, ecrans, services, contexte et composants.
+\end{itemize}
+
+\subsection{Principaux composants et motivation des choix}
+
+\subsubsection{Backend FastAPI}
+
+FastAPI est adapte a CEPREA parce que le projet est avant tout une API JSON multi-clients. La documentation OpenAPI, la validation Pydantic et la structure explicite des schemas reduisent fortement le risque d'incoherence entre le backend et les interfaces.
+
+Pourquoi pas Django ? Django aurait ete defendable pour un rendu serveur ou un back-office plus lourd, mais une partie importante de son ecosysteme aurait ete sous-utilisee ici. Pourquoi pas Flask ? Flask aurait laisse plus de liberte, mais aurait demande davantage de code de structuration pour un projet deja riche en endpoints et en regles metier.
+
+\subsubsection{Frontend web React/Vite}
+
+React convient bien a des interfaces metier composees de tableaux, formulaires, historiques, rapports et tableaux de bord. Vite apporte un cycle de developpement rapide, ce qui compte dans un projet avec de nombreux ecrans.
+
+\subsubsection{Frontend mobile Expo/React Native}
+
+Le mobile devait permettre le scan QR et la saisie manuelle de code. Expo simplifie l'acces a la camera et garde une proximite forte avec l'ecosysteme React deja present cote web.
+
+\subsubsection{Base de donnees MySQL et SQLAlchemy}
+
+Role :
+
+\begin{itemize}
+  \item stocker les utilisateurs, UE, seances, presences, justificatifs, messages et rapports ;
+  \item garantir l'integrite relationnelle.
+\end{itemize}
+
+Pourquoi MySQL ?
+
+\begin{itemize}
+  \item solution relationnelle robuste ;
+  \item tres bonne integration avec Docker ;
+  \item adaptee a un domaine riche en jointures et contraintes.
+\end{itemize}
+
+Pourquoi SQLAlchemy ?
+
+\begin{itemize}
+  \item mapping explicite entre modele Python et schema relationnel ;
+  \item gestion fine des relations, contraintes et index ;
+  \item bonne integration avec Alembic.
+\end{itemize}
+
+Le choix du couple MySQL + SQLAlchemy n'est pas purement technique ; il traduit la nature du probleme metier. Dans CEPREA, presque toutes les operations importantes reposent sur des relations stables entre entites : un etudiant est rattache a plusieurs UE, une UE contient plusieurs seances, une presence relie un etudiant a une seance, un justificatif prolonge le cycle de vie d'une absence et un rapport agrege des donnees historisees. Une base relationnelle est donc plus naturelle qu'un stockage documentaire centre sur des objets autonomes.
+
+MySQL apporte ici un SGBD connu, facilement conteneurisable et suffisamment strict pour faire respecter les cles, contraintes et index utiles aux parcours critiques. SQLAlchemy, de son cote, sert de couche de formalisation : le modele Python rend visible la structure des tables, les cardinalites et les regles d'integrite. Cette lisibilite est importante dans un projet pedagogique, car elle permet de raisonner directement sur le code de schema au lieu de disperser la connaissance entre scripts SQL implicites, conventions d'equipe et comportements caches.
+
+\subsection{Motivation de la structure de données utilisée}
+
+Le domaine CEPREA est naturellement relationnel. Ce n'est pas seulement parce qu'il y a ``plusieurs tables'', mais parce que le sens metier depend des liens entre ces tables. La plupart des questions fonctionnelles importantes se formulent sous forme de relations :
+
+\begin{itemize}
+  \item un utilisateur possede un role et un statut ;
+  \item une UE possede plusieurs seances ;
+  \item un etudiant suit plusieurs UE ;
+  \item un professeur peut etre associe a plusieurs UE ;
+  \item une presence relie un etudiant a une seance ;
+  \item un justificatif depend d'une presence ;
+  \item un rapport synthetise une periode et un perimetre donne.
+\end{itemize}
+
+\paragraph{Entites majeures}
+
+\begin{itemize}
+  \item \texttt{users}
+  \item \texttt{ues}
+  \item \texttt{sessions}
+  \item \texttt{student\_ues}
+  \item \texttt{teacher\_ues}
+  \item \texttt{session\_codes}
+  \item \texttt{presences}
+  \item \texttt{justification\_documents}
+  \item \texttt{reports}
+  \item \texttt{messages}
+\end{itemize}
+
+\paragraph{Lecture metier du schema}
+
+La table \texttt{users} centralise les personnes du systeme avec un role et un statut. Ce choix evite de dupliquer quatre modeles presque identiques pour les etudiants, les professeurs, le secretariat et les administrateurs. Le role pilote les droits, tandis que le statut permet de representer le cycle de vie du compte, depuis l'inscription jusqu'a l'activation, la suspension ou le refus.
+
+La table \texttt{ues} represente les unites d'enseignement et constitue l'ancre pedagogique du projet. Elle porte les attributs relativement stables d'une UE : code, nom, credits, bloc, quadrimestre et volume horaire CM/TP. Cette stabilite justifie qu'elle soit separee des sessions concretes, qui elles evoluent dans le temps.
+
+La table \texttt{sessions} represente les occurrences reelles de cours. Le schema distingue donc clairement la definition d'une UE et ses seances planifiees. Cette separation est importante parce qu'une meme UE peut avoir de nombreuses seances, dans plusieurs salles, avec des groupes differents, en presentiel ou a distance. Le champ calcule \texttt{location\_key} permet en outre de conserver une logique d'unicite meme lorsqu'une seance se deroule sans salle physique.
+
+La table \texttt{locations} isole les salles et emplacements. Cela evite de stocker partout une simple chaine libre potentiellement incoherente. En pratique, ce choix permet aussi a l'import ICS de normaliser les salles detectees et de reutiliser les memes references entre plusieurs seances.
+
+Les tables \texttt{student\_ues} et \texttt{teacher\_ues} jouent le role de tables d'association many-to-many. Ce choix est plus propre qu'un champ de liste dans \texttt{users} ou \texttt{ues}, parce qu'il respecte la nature relationnelle des affectations. Il devient alors simple de repondre a des questions comme ``quels etudiants suivent cette UE ?'' ou ``quelles UE sont donnees par ce professeur ?'' sans denormaliser les donnees.
+
+La table \texttt{session\_codes} isole la logique de controle des presences. Un code de seance n'est pas un attribut statique d'une session ; c'est un artefact temporaire, signe, associe a une date d'expiration et a un etat de consommation. Le fait de le stocker dans sa propre table permet de gerer plusieurs generations, d'auditer les usages et d'appliquer des controles anti-doublon.
+
+La table \texttt{presences} constitue le noeud central de la certification. Elle relie explicitement un etudiant a une seance et porte un statut qui peut evoluer. Ce choix est essentiel : la presence n'est pas seulement un booleen ``present ou absent'', mais un etat metier qui peut devenir presence, absence justifiee, absence non justifiee ou excuse pour conflit de seances.
+
+La table \texttt{justification\_documents} prolonge la logique precedente. Plutot que d'attacher directement un fichier sur l'etudiant ou sur la session, le justificatif est rattache a la presence concernee. Cette decision traduit correctement le metier : on ne justifie pas une personne abstraite, on justifie une absence liee a une seance precise.
+
+La table \texttt{reports} materialise les syntheses administratives generees par le systeme. Conserver une entite dediee pour les rapports permet de memoriser qui a genere un document, sur quelle periode et avec quel perimetre, ce qui renforce la tracabilite.
+
+Enfin, la table \texttt{messages} centralise les notifications adressees aux utilisateurs. Elle participe a la lisibilite de l'application : les evenements importants, comme la validation d'un justificatif ou certaines actions administratives, ne restent pas disperses dans des logs techniques mais peuvent etre exposes dans une boite de reception metier.
+
+\paragraph{Pourquoi ce schema est pertinent ?}
+
+\begin{itemize}
+  \item contraintes d'unicite fortes ;
+  \item jointures naturelles ;
+  \item rapports statistiques facilites ;
+  \item tables d'association propres pour etudiants et professeurs ;
+  \item isolation de la logique anti-fraude dans \texttt{session\_codes} ;
+  \item centralisation des notifications dans \texttt{messages}.
+\end{itemize}
+
+Au-dela de cette liste, le schema montre un effort explicite de protection contre les incoherences. Par exemple, le modele \texttt{sessions} impose une unicite sur le couple UE + jour + lieu logique + heure de debut + heure de fin. La table \texttt{presences} impose qu'un etudiant ne puisse pas posseder plusieurs lignes contradictoires pour une meme seance. Des index ont egalement ete ajoutes sur les axes de recherche frequents comme les jours, les UE, les etudiants, les expirations de codes ou les affectations.
+
+Le choix d'utiliser des enums pour les roles, statuts de compte, types de seance, statuts de presence et types de justificatif participe aussi a la robustesse du schema. Il force le code applicatif et la base a parler le meme vocabulaire metier. On reduit ainsi le risque d'avoir des variantes de chaines incoherentes, de type ``present'', ``PRESENT'' ou ``presence'', qui compliqueraient les traitements.
+
+\paragraph{Pourquoi une base relationnelle plutot qu'une base documentaire ?}
+
+\begin{itemize}
+  \item integrite referentielle indispensable ;
+  \item nombreuses jointures entre entites stables ;
+  \item contraintes metier reposant sur des cles et unicites ;
+  \item rapports par UE, bloc, professeur et etudiant plus naturels en SQL.
+\end{itemize}
+
+Une base documentaire aurait pu sembler attirante pour stocker des objets flexibles, mais elle aurait moins bien servi les besoins essentiels de CEPREA. Ici, les requetes structurantes sont relationnelles par nature : retrouver les presences d'un etudiant pour une UE, calculer des heures par bloc, croiser les inscriptions avec les seances terminees, detecter les absences non encodees, ou produire des statistiques par professeur. Tous ces parcours beneficient directement de jointures fiables, d'index explicites et de contraintes d'integrite fortes.
+
+\subsection{Insertion des donnees initiales}
+
+Le projet ne part pas d'une base vide au sens fonctionnel. Une application comme CEPREA n'a d'interet que si un minimum de contexte academique existe deja : des UE, des seances et au moins un compte d'administration pour demarrer la gestion. C'est pour cette raison qu'un script d'initialisation dedie existe dans \texttt{project/backend/app/database/insert\_db.py}.
+
+\paragraph{Que fait concretement le script ?}
+
+Le script remplit trois missions principales. Il commence par creer un compte administrateur si aucun compte coherent n'est deja present. Ensuite, il insere la liste des UE definies dans la constante \texttt{UES\_DATA}. Enfin, il importe plusieurs fichiers de calendrier ADE au format ICS pour produire les sessions et enrichir les metadonnees associees.
+
+Les fichiers importes sont ceux des differents blocs et du master 60. Le script lit en particulier les calendriers \texttt{ADECal\_bloc1.ics}, \texttt{ADECal\_bloc2.ics}, \texttt{ADECal\_bloc3.ics} et \texttt{ADECal\_master60.ics}. A partir de ces calendriers, il tente d'extraire le code UE, le groupe, le type de seance, la salle et la date. Il en deduit ensuite les enregistrements de la base.
+
+\paragraph{Pourquoi cette methode est interessante ?}
+
+Ce choix d'initialisation est pragmatique. Au lieu de saisir manuellement des dizaines d'UE et de seances, le projet reutilise une source institutionnelle existante, a savoir les exports ADE. Cela reduit le temps de mise en route, limite les erreurs de saisie et rapproche la base de donnees d'une planification reelle des cours.
+
+Le script ne se contente pas d'inserer brutalement des lignes. Il normalise le texte ICS, extrait des motifs par expressions regulieres, tente d'inferer les groupes et les blocs, detecte les sessions a distance, cree les salles si necessaire, puis n'insere la session que si une session equivalente n'existe pas deja. Cette logique montre que l'initialisation a ete pensee comme un import metier, pas comme un simple ``dump SQL''.
+
+\paragraph{Caractere partiellement idempotent}
+
+Le script verifie l'existence de certaines donnees avant insertion. C'est le cas pour l'administrateur, pour les UE et pour les sessions importees depuis les ICS. Cette approche est utile car elle permet de relancer l'initialisation sans recreer systematiquement les memes lignes. Il faut toutefois rester prudent : l'idempotence n'est pas magique. Si la logique d'import change fortement ou si les fichiers source sont modifies, il faut revalider le resultat obtenu.
+
+\paragraph{Limites actuelles}
+
+Le mecanisme de seed est fonctionnel mais encore tres lie au contexte de developpement et de demonstration. Les UE sont definies dans du code Python, les fichiers ICS sont lus depuis un emplacement attendu dans le backend, et le compte administrateur de depart est configure dans le script lui-meme. Pour une industrialisation plus poussee, il serait preferable d'externaliser davantage ces donnees et de separer plus nettement les seeds de demonstration, les seeds de test et les seeds de production.
+
+\subsection{Évolutivité de la base de données}
+
+Rendre une base evolutive ne signifie pas seulement ``ajouter des colonnes quand un besoin apparait''. Cela suppose d'organiser le changement de facon tra\c{c}able, reproductible et compatible avec les donnees existantes. Dans CEPREA, cette responsabilite repose essentiellement sur Alembic, adosse a SQLAlchemy.
+
+\paragraph{Etat actuel de la gestion de schema}
+
+Le projet possede un dossier \texttt{project/backend/alembic} et des revisions de migration versionnees. Le fichier \texttt{alembic/env.py} recharge l'environnement du backend puis reconstruit l'URL de connexion a partir des variables \texttt{DB\_USER}, \texttt{DB\_PASSWORD}, \texttt{DB\_HOST}, \texttt{DB\_PORT} et \texttt{DB\_NAME}. Ce point est important : les migrations utilisent la meme convention de configuration que l'application, ce qui limite les divergences entre schema attendu et schema reel.
+
+En environnement de developpement, le backend dispose egalement d'une fonction \texttt{init\_db()} qui appelle \texttt{Base.metadata.create\_all(...)}, et le point d'entree FastAPI peut l'executer si \texttt{AUTO\_INIT\_DB=true}. Cette possibilite simplifie le demarrage rapide d'une base vierge, mais elle ne doit pas remplacer une vraie strategie de migration sur la duree.
+
+\paragraph{Bonne pratique recommandee}
+
+La regle a suivre pour faire evoluer CEPREA proprement est la suivante : le modele SQLAlchemy exprime l'intention, Alembic versionne la transformation, et la base applique cette transformation de maniere controlee. Autrement dit, lorsqu'un besoin apparait, on modifie d'abord les modeles, puis on produit une migration explicite, puis on teste cette migration sur une base representative.
+
+\paragraph{Exemples d'evolutions futures realistes}
+
+Plusieurs extensions sont plausibles a moyen terme : ajout d'un historique plus detaille des validations de justificatifs, enrichissement des rapports, prise en charge de nouveaux statuts de presence, ou normalisation plus fine des groupes de TP. Dans tous ces cas, il faut privilegier une evolution par petites etapes. Une migration courte, descriptive et testee sera toujours plus maintenable qu'une grosse refonte melangeant tables, donnees et logique applicative.
+
+\paragraph{Comment garder les seeds coherents avec le schema ?}
+
+L'evolutivite ne concerne pas seulement les tables, mais aussi les donnees initiales. Chaque fois qu'une information obligatoire est ajoutee dans une table, il faut se demander si le script \texttt{insert\_db.py}, les fichiers ICS et les donnees de test savent encore alimenter correctement cette colonne. Sans cette vigilance, on obtient vite un schema valide sur le papier, mais impossible a initialiser en pratique.
+
+\paragraph{Pistes d'amelioration concretes}
+
+\begin{itemize}
+  \item externaliser la liste des UE dans des fichiers de donnees versionnes plutot que dans le code Python ;
+  \item distinguer explicitement les seeds de demonstration, de test automatise et de production ;
+  \item ajouter des tests de migration verifies sur une base jetable ;
+  \item eviter les changements destructifs immediats et preferer des migrations en deux temps ;
+  \item documenter, pour chaque nouvelle table, sa source d'alimentation initiale.
+\end{itemize}
+
+Cette discipline est ce qui permet a une base de rester vivante sans devenir fragile. Dans un projet comme CEPREA, ou les roles, les regles metier et les rapports sont nombreux, la qualite de l'evolution du schema conditionne directement la maintenabilite globale du logiciel.
+
+\subsection{Comportement a l'execution}
+
+\subsubsection{Flux 1 : authentification}
+
+\begin{enumerate}
+  \item le frontend appelle \texttt{/api/auth/login} ;
+  \item le backend verifie le mot de passe hache ;
+  \item un JWT est genere ;
+  \item le frontend envoie ce JWT dans les appels suivants ;
+  \item l'utilisateur est redirige selon son role.
+\end{enumerate}
+
+\subsubsection{Flux 2 : controle de presence}
+
+\begin{enumerate}
+  \item le professeur genere un code de seance ;
+  \item le backend cree un \texttt{SessionCode} avec nonce, signature et expiration ;
+  \item l'etudiant scanne le QR ou saisit le code ;
+  \item le backend verifie le code, l'inscription a l'UE et les doublons ;
+  \item une presence \texttt{PRESENT} est creee ou mise a jour.
+\end{enumerate}
+
+\subsubsection{Flux 3 : absences automatiques}
+
+\begin{enumerate}
+  \item une tache de fond parcourt les seances terminees ;
+  \item elle cherche les etudiants inscrits sans presence ;
+  \item elle cree une absence non justifiee ou une excuse pour chevauchement ;
+  \item elle notifie l'etudiant si besoin.
+\end{enumerate}
+
+\subsubsection{Flux 4 : justificatif}
+
+\begin{enumerate}
+  \item l'etudiant depose un justificatif ;
+  \item le professeur le consulte ;
+  \item le professeur approuve ou refuse ;
+  \item le statut de la presence est mis a jour ;
+  \item l'etudiant recoit une notification.
+\end{enumerate}
+
+\subsubsection{Flux 5 : rapport}
+
+\begin{enumerate}
+  \item le secretariat choisit une periode et un type de rapport ;
+  \item le backend selectionne les seances dans le perimetre ;
+  \item il agrege les presences et les heures ;
+  \item il renvoie la synthese et, selon le cas, un export CSV ou PDF.
+\end{enumerate}
+
+\section{Pourquoi avoir dockerise le projet ?}
+
+La dockerisation repond a plusieurs objectifs :
+
+\begin{itemize}
+  \item rendre l'environnement reproductible ;
+  \item eviter les differences entre postes ;
+  \item lancer plusieurs services ensemble facilement ;
+  \item simplifier le passage du developpement a la production ;
+  \item encapsuler les dependances systeme ;
+  \item faciliter la reprise et l'evaluation du projet.
+\end{itemize}
+
+\section{Dockerisation du projet}
+
+\subsection{Dockerfile backend}
+
+Le backend part d'une image Python slim, installe les dependances systeme necessaires a \texttt{mysqlclient}, installe les dependances Python, copie le code puis lance Uvicorn. L'image utilise un utilisateur non root.
+
+\subsection{Dockerfile frontend web en developpement}
+
+Le frontend web en developpement part d'une image Node Alpine, installe les dependances avec \texttt{npm ci}, copie le code puis lance Vite.
+
+\subsection{Dockerfile frontend web en production}
+
+Le fichier \texttt{project/frontend\_web/Dockerfile.prod} utilise un build multi-stage :
+
+\begin{enumerate}
+  \item un stage Node pour compiler le frontend ;
+  \item un stage nginx pour servir le build.
+\end{enumerate}
+
+\subsection{Configuration nginx}
+
+La configuration nginx sert les fichiers statiques du frontend et proxyfie \texttt{/api} vers le service backend. Elle gere aussi les routes SPA avec \texttt{try\_files}, le cache des assets et plusieurs en-tetes de proxy.
+
+\subsection{Docker Compose en developpement}
+
+Le compose de developpement lance \texttt{api}, \texttt{db}, \texttt{adminer}, \texttt{frontend\_web} et \texttt{frontend\_mobile}. Il privilegie le rechargement a chaud et la productivite.
+
+\subsection{Docker Compose en production}
+
+Le compose de production lance \texttt{db}, \texttt{api} et \texttt{web}. L'API applique \texttt{alembic upgrade head} avant de lancer Uvicorn, et le service web expose le port 80.
+
+\section{Commandes utiles}
+
+\subsection{Developpement Docker}
+
+\begin{lstlisting}
+cd project
+docker compose up --build
+docker compose down
+docker compose logs -f api
+docker compose logs -f frontend_web
+docker compose logs -f db
+\end{lstlisting}
+
+\subsection{Production Docker}
+
+\begin{lstlisting}
+cd project
+docker compose -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.prod.yml down
+docker compose -f docker-compose.prod.yml logs -f api
+docker compose -f docker-compose.prod.yml logs -f web
+\end{lstlisting}
+
+\subsection{Initialisation des donnees et migrations}
+
+\begin{lstlisting}
+cd project/backend
+alembic upgrade head
+python -m app.database.insert_db
+\end{lstlisting}
+
+\section{Et si les utilisateurs sont des developpeurs ?}
+
+\subsection{Routes API principales}
+
+\begin{itemize}
+  \item \texttt{/api/auth}
+  \item \texttt{/api/messages}
+  \item \texttt{/api/student}
+  \item \texttt{/api/professor}
+  \item \texttt{/api/secretariat}
+  \item \texttt{/api/admin}
+\end{itemize}
+
+\subsection{Matrice de tracabilite fonctionnelle}
+
+Cette matrice vise a relier les besoins visibles par les utilisateurs aux zones techniques qui les implementent. Elle ne pretend pas lister chaque endpoint ou chaque composant UI, mais elle donne un point d'entree concret pour un developpeur qui cherche ou intervenir lorsqu'un besoin metier evolue.
+
+\begin{longtable}{p{2.8cm}p{4cm}p{2.7cm}p{4cm}}
+\toprule
+Besoin metier & Backend principal & Front principal & Tables impliquees \\
+\midrule
+\endhead
+Authentification et profil & \texttt{auth.py}, \texttt{security.py}, \texttt{admin.py} & Web + mobile & \texttt{users}, \texttt{messages} \\
+Gestion des roles et statuts & \texttt{admin.py}, \texttt{auth.py} & Web & \texttt{users}, \texttt{messages} \\
+Gestion des UE et sessions & \texttt{secretariat.py}, \texttt{professor.py} & Web & \texttt{ues}, \texttt{sessions}, \texttt{locations}, \texttt{student\_ues}, \texttt{teacher\_ues} \\
+Pointage de presence & \texttt{student.py}, \texttt{professor.py}, \texttt{security.py} & Web + mobile & \texttt{session\_codes}, \texttt{presences}, \texttt{sessions}, \texttt{student\_ues} \\
+Absences automatiques & \texttt{auto\_absences.py}, \texttt{main.py} & Effet indirect sur web + mobile & \texttt{presences}, \texttt{sessions}, \texttt{student\_ues}, \texttt{messages} \\
+Justificatifs d'absence & \texttt{student.py}, \texttt{professor.py} & Web + mobile & \texttt{justification\_documents}, \texttt{presences}, \texttt{messages} \\
+Rapports et exports & \texttt{secretariat.py} & Web & \texttt{reports}, \texttt{presences}, \texttt{sessions}, \texttt{ues} \\
+Notifications metier & \texttt{messages.py} et routes metier & Web + mobile & \texttt{messages} \\
+\bottomrule
+\end{longtable}
+
+Cette lecture transversale montre bien l'approche \textit{API-first} du projet. Les frontends ne portent pas les regles critiques ; ils les consomment. En pratique, lorsqu'une regle de presence change, il faut souvent inspecter a la fois les routes concernes, les helpers de securite, le schema de base et l'interface qui declenche l'action. La matrice aide justement a ne pas raisonner ``par dossier'' mais ``par fonctionnalite''.
+
+\subsection{Exemples d'appels API}
+
+\subsubsection{Connexion}
+
+\begin{lstlisting}
+curl -X POST http://localhost:8000/api/auth/login ^
+  -H "Content-Type: application/x-www-form-urlencoded" ^
+  -d "username=user@example.com&password=secret"
+\end{lstlisting}
+
+\subsubsection{Consultation des UE d'un etudiant}
+
+\begin{lstlisting}
+curl http://localhost:8000/api/student/ues/my ^
+  -H "Authorization: Bearer <TOKEN>"
+\end{lstlisting}
+
+\subsubsection{Generation d'un code de seance}
+
+\begin{lstlisting}
+curl -X POST http://localhost:8000/api/professor/sessions/<SESSION_ID>/session-code ^
+  -H "Authorization: Bearer <TOKEN>"
+\end{lstlisting}
+
+\subsubsection{Generation d'un rapport global}
+
+\begin{lstlisting}
+curl -X POST http://localhost:8000/api/secretariat/reports/global ^
+  -H "Authorization: Bearer <TOKEN>" ^
+  -H "Content-Type: application/json" ^
+  -d "{\"start\":\"2026-01-01T00:00:00Z\",\"end\":\"2026-03-01T00:00:00Z\"}"
+\end{lstlisting}
+
+\subsection{Tests disponibles}
+
+Le depot contient actuellement 6 fichiers de tests unitaires et 6 fichiers de tests de regression. Ils couvrent notamment la securite, les dependances, les routes critiques par role et plusieurs helpers metier.
+
+\subsection{Couverture de tests et angles morts}
+
+Le fichier \texttt{pytest.ini} distingue deux grandes familles de tests via les marqueurs \texttt{unit} et \texttt{regression}. Cette separation est saine parce qu'elle permet de verifier rapidement la logique isolee, puis de rejouer un niveau plus integrateur sur les comportements critiques deja valides.
+
+Les tests unitaires couvrent surtout les couches sensibles et reutilisables : securite, dependances d'autorisation et helpers lies aux roles \texttt{admin}, \texttt{professor}, \texttt{secretariat} et \texttt{student}. Les tests de regression ciblent quant a eux les principales surfaces d'API exposees par le projet : authentification, messages, administration, professorat, secretariat et espace etudiant.
+
+Cette couverture est deja utile, mais elle laisse encore plusieurs angles morts :
+
+\begin{itemize}
+  \item le flux complet ``professeur genere un code -> etudiant pointe -> absence automatique ou justification -> rapport'' n'est pas couvert par un vrai test end-to-end ;
+  \item les migrations Alembic ne sont pas encore verifiees par une chaine automatisee dediee ;
+  \item le script \texttt{insert\_db.py} et l'import ADE \texttt{.ics} meriteraient des tests plus explicites, car ils jouent un role cle dans l'initialisation fonctionnelle ;
+  \item les cas de fraude ou de contournement sur le pointage restent encore peu testes de maniere systematique ;
+  \item aucun test automatise de charge ou de performance ne permet aujourd'hui de confirmer les temps de reponse en situation dense.
+\end{itemize}
+
+Pour une evolution du projet, la priorite raisonnable n'est pas de multiplier tous les tests indistinctement. Le meilleur retour sur investissement viendrait d'abord d'une batterie de tests d'integration sur le check-in, d'une verification automatisable des migrations et d'un scenario complet de reporting. Ce sont les zones ou une regression casserait le plus vite la credibilite metier de CEPREA.
+
+\subsection{Points de maintenance}
+
+\begin{itemize}
+  \item coherence des secrets et de la signature des session codes ;
+  \item alignement entre documentation et structure reelle du depot ;
+  \item protection des secrets et comptes de seed en production ;
+  \item evolution future des exports PDF ;
+  \item synchronisation entre schema SQLAlchemy, migrations Alembic et script de seed.
+\end{itemize}
+
+\subsection{Dette technique et limites connues}
+
+Le projet est deja exploitable dans un cadre academique, mais plusieurs points relevent encore de la dette technique plutot que d'un produit totalement durci. Les mentionner explicitement est utile, car cela evite de confondre ``fonctionne dans le depot'' avec ``est termine au sens industriel''.
+
+\begin{itemize}
+  \item le mecanisme de check-in est present, mais l'anti-rejeu et la consommation stricte du code de seance peuvent encore etre renforces ;
+  \item la tracabilite metier est partielle : il existe des messages et des logs techniques, mais pas encore d'audit log exhaustif sur les corrections sensibles ;
+  \item l'initialisation des donnees repose encore sur des seeds et des imports ADE tres utiles pedagogiquement, mais qui demanderaient une industrialisation plus nette pour plusieurs environnements ;
+  \item l'absence de pipeline CI/CD formel signifie qu'une partie importante de la qualite repose encore sur la discipline manuelle du developpeur ;
+  \item les exports PDF existent, mais leur presentation, leur personnalisation et leur robustesse documentaire peuvent encore progresser.
+\end{itemize}
+
+Cette dette technique n'invalide pas le projet ; elle dessine plutot la feuille de route naturelle d'une version suivante. En d'autres termes, CEPREA dispose deja d'une base serieuse, et les efforts restants portent surtout sur le durcissement, l'auditabilite, l'automatisation et la qualite d'exploitation.
+
+\section{Bilan du cahier des charges}
+
+\subsection{Methode de comparaison}
+
+Le cahier des charges fonctionnel structure le besoin autour de onze fonctionnalites principales, de besoins non fonctionnels et de criteres de reussite. Le bilan ci-dessous classe chaque point dans l'une des categories suivantes :
+
+\begin{itemize}
+  \item \textbf{fait} ;
+  \item \textbf{majoritairement fait} ;
+  \item \textbf{partiellement fait} ;
+  \item \textbf{non fait}.
+\end{itemize}
+
+\subsection{Bilan des fonctionnalites F1 a F11}
+
+\begin{longtable}{p{1cm}p{2.7cm}p{2.5cm}p{7.4cm}}
+\toprule
+Code & Fonctionnalite & Etat & Bilan et suites recommandees \\
+\midrule
+\endhead
+F1 & Authentification securisee & Partiellement fait & JWT, login, profil courant et logout existent. En revanche, il n'y a pas encore de refresh token, le hash utilise n'est pas bcrypt et HTTPS depend du deploiement. La suite logique serait un couple access token court + refresh token et une politique de revocation. \\
+F2 & Gestion des roles & Majoritairement fait & Les roles et statuts sont modelises, l'administrateur peut activer, suspendre, refuser et supprimer. Ce qui manque surtout est la validation documentaire du role avant activation. \\
+F3 & Gestion des cours et seances & Majoritairement fait & Le secretariat dispose du CRUD des UE, sessions et affectations. Les professeurs consultent et gerent leurs UE. Une extension possible serait un flux de proposition de seance cote professeur. \\
+F4 & Generation du QR code ou code unique & Partiellement fait & La generation de \texttt{SessionCode} existe, le QR est affiche dans les interfaces, mais le payload reste encore trop simple et la verification signee forte n'est pas totalement branchee sur le check-in. \\
+F5 & Validation de presence & Partiellement fait & Le check-in verifie l'existence du code, son expiration, l'inscription a l'UE et les doublons. En revanche, l'anti-rejeu n'est pas complet car le code n'est pas automatiquement consomme apres succes. \\
+F6 & Correction manuelle & Partiellement fait & Le professeur peut creer et modifier des presences et traiter des justificatifs. Il manque encore une vraie journalisation metier des corrections. \\
+F7 & Consultation de l'historique & Fait & Les historiques de presences, d'absences et de statistiques existent pour les principaux roles. \\
+F8 & Export administratif & Fait & Les exports CSV et PDF existent pour les rapports globaux et etudiants. Le point a renforcer est surtout la qualite de presentation des PDF. \\
+F9 & Tableaux de bord et statistiques & Majoritairement fait & Des statistiques par UE, bloc, professeur et etudiant existent deja. Il reste une marge vers des dashboards plus analytiques et graphiques. \\
+F10 & Verification d'inscription par l'administrateur & Majoritairement fait & Le flux \texttt{PENDING -> ACTIVE/REFUSED/SUSPENDED} existe. Il manque surtout les preuves documentaires associees a la verification du role. \\
+F11 & Notifications optionnelles & Partiellement fait & Une vraie boite de reception existe et plusieurs evenements generent deja des messages. En revanche, les alertes d'absences repetees et les rappels systematiques de seance ne sont pas encore implementes. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Bilan des besoins non fonctionnels}
+
+\begin{longtable}{p{2.6cm}p{2.6cm}p{8cm}}
+\toprule
+Domaine & Etat & Analyse \\
+\midrule
+\endhead
+Securite JWT, hash et roles & Partiellement fait & JWT et controle des roles sont en place, mais pas encore refresh token, bcrypt ni HTTPS impose par l'application. \\
+Unicite forte et anti-rejeu & Partiellement fait & Nonce, signature et expiration existent, mais la consommation automatique du code et la verification signee complete restent a durcir. \\
+Confinement de perimetre & Partiellement fait & L'etudiant doit etre inscrit a l'UE cible, mais la liaison stricte a tout le perimetre \{UE, cours, enseignant, salle/groupe\} pourrait etre renforcee. \\
+Performance & Non mesure & Aucun benchmark documente ne permet d'affirmer le respect des temps de reponse cibles. \\
+Disponibilite & Non fait au sens industriel & Le projet est dockerise mais n'integre ni monitoring, ni redondance, ni strategie de haute disponibilite. \\
+Compatibilite & Majoritairement fait & Une interface web et une interface mobile existent, mais aucune campagne de validation systematique n'est documentee. \\
+Evolutivite & Fait dans l'esprit & L'API est modulaire et la base est versionnee par migrations. \\
+Tracabilite & Partiellement fait & Il existe des logs techniques et des messages, mais pas encore d'audit log metier exhaustif. \\
+Ergonomie & Majoritairement fait & Les interfaces sont separees par role et les parcours principaux existent, mais un retour utilisateur formel serait encore utile. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Securite actuelle et securite cible}
+
+Le depot montre deja un socle de securite reel. L'authentification JWT existe, les roles et statuts sont controles, les mots de passe sont haches, le backend verifie l'inscription de l'etudiant a l'UE, et le systeme de pointage s'appuie deja sur des notions de secret, de signature et d'expiration. Autrement dit, CEPREA n'est pas un prototype sans garde-fous ; plusieurs mecanismes defensifs sont bien presents dans le code.
+
+Pour autant, ce socle reste encore celui d'un projet en consolidation. Certaines garanties sont presentes dans l'esprit ou dans une premiere implementation, mais pas encore poussees jusqu'au niveau de maturite le plus eleve. La meilleure maniere de le resumer est de comparer l'etat actuel a la cible souhaitee :
+
+\begin{longtable}{p{3.2cm}p{4.8cm}p{4.8cm}}
+\toprule
+Axe & Etat actuel & Cible souhaitable \\
+\midrule
+\endhead
+Authentification & Login JWT fonctionnel, secret configurable, expiration parametree & Access token court, refresh token, revocation et politique de session plus explicite \\
+Controle d'acces & Separation des roles et des routes par perimetre metier & Verification documentaire des roles et audit complet des changements de statut \\
+Pointage & Codes de seance signes avec expiration et controles metier de base & Codes ephemeres, anti-rejeu strict, consommation automatique et verification multicouche \\
+Transport et deploiement & nginx et Docker offrent une base propre de publication & HTTPS impose, secrets mieux centralises et durcissement de l'environnement de production \\
+Tracabilite & Messages metier et logs techniques existants & Audit log metier exhaustif des actions sensibles et des tentatives suspectes \\
+Qualite defensive & Tests unitaires et de regression deja presents & Tests d'integration securite, scenarios antifraude et verification automatisee des migrations \\
+\bottomrule
+\end{longtable}
+
+Cette comparaison est utile pour cadrer les priorites. La securite cible ne suppose pas de remplacer toute l'architecture actuelle ; elle suppose surtout de prolonger les briques deja presentes. Le depot contient donc deja une base coherentement securisee pour un projet academique, mais il reste un ecart entre cette base et un systeme de pointage pleinement robuste face a la fraude, aux erreurs d'exploitation et aux exigences d'audit.
+
+\subsection{Ce qui est le plus important a faire maintenant}
+
+\begin{enumerate}
+  \item securiser completement le flux de check-in ;
+  \item ajouter une vraie tracabilite metier des corrections ;
+  \item enrichir la validation d'inscription par preuves de role ;
+  \item formaliser les besoins non fonctionnels restants comme HTTPS, mesures de performance et exploitation.
+\end{enumerate}
+
+\subsubsection{1. Securiser completement le flux de check-in}
+
+\begin{itemize}
+  \item produire un payload QR signe et verifiable ;
+  \item reutiliser la logique de verification deja presente dans \texttt{security.py} ;
+  \item consommer automatiquement le code apres validation ;
+  \item ajouter des tests anti-rejeu et anti-reutilisation inter-cours.
+\end{itemize}
+
+\subsubsection{2. Ajouter une vraie tracabilite metier}
+
+Une bonne implementation consisterait a creer une table du type \texttt{audit\_logs} avec l'auteur, l'entite, l'ancien et le nouveau statut, la date et un motif. Cette table devrait etre alimentee lors des changements de statut utilisateur, des corrections manuelles de presence et des validations de justificatifs.
+
+\subsubsection{3. Completer la verification des roles}
+
+\begin{itemize}
+  \item ajouter un depot de justificatif lors du \texttt{register} ;
+  \item creer une table de validation de role ;
+  \item permettre a l'administrateur de consulter les pieces avant activation ;
+  \item journaliser la decision finale.
+\end{itemize}
+
+\subsubsection{4. Completer les besoins non fonctionnels}
+
+\begin{itemize}
+  \item forcer HTTPS en production via nginx ;
+  \item ajouter une integration continue pour les tests et migrations ;
+  \item mesurer les temps de reponse des routes critiques ;
+  \item ajouter des tests end-to-end sur les parcours majeurs ;
+  \item documenter la politique RGPD minimale de conservation et suppression.
+\end{itemize}
+
+\subsection{Proposition d'evolution : renforcement de la securite du systeme de pointage}
+
+Dans l'etat actuel du projet, le systeme de validation de presence repose principalement sur l'utilisation de QR codes ou de codes alphanumeriques generes par le professeur au moment d'une seance. Ce mecanisme presente plusieurs avantages : il est simple a comprendre, rapide a utiliser en classe et relativement facile a integrer dans une architecture web et mobile. Toutefois, il presente aussi certaines limites en matiere de securite, en particulier lorsqu'on l'analyse sous l'angle de la fraude entre etudiants.
+
+Le risque principal est le suivant : un etudiant physiquement present au cours peut transmettre le QR code via une photo, une capture d'ecran ou un message instantane a un autre etudiant absent. De la meme maniere, un code alphanumerique affiche au tableau peut etre partage tres rapidement. Si le systeme de validation repose uniquement sur la possession de ce code, alors la presence peut etre validee a distance sans que l'etudiant soit reellement sur place. La fiabilite globale de la certification devient alors fragile, meme si l'interface utilisateur reste correcte.
+
+Pour pallier cette faiblesse, une evolution pertinente consisterait a faire evoluer CEPREA vers une architecture de securite renforcee reposant sur plusieurs couches de verification. L'objectif n'est pas de compliquer inutilement l'experience utilisateur, mais de faire en sorte que la validation de presence ne depende plus uniquement de la possession d'un code partageable. Elle devrait au contraire reposer sur un ensemble de preuves contextuelles convergentes.
+
+\paragraph{1. QR codes dynamiques a tres courte duree de vie}
+
+La premiere amelioration consisterait a mettre en place des QR codes dynamiques dont la duree de validite serait tres courte, de l'ordre de 30 a 60 secondes. Pendant toute la duree de la seance, le professeur afficherait un QR code qui serait regenere automatiquement a intervalles reguliers.
+
+L'interet de cette approche est direct : meme si un etudiant photographie le code et tente de l'envoyer a une autre personne, la fenetre d'exploitation devient tres reduite. On passe d'un modele ``un code suffit'' a un modele ``un code tres ephemere doit etre utilise immediatement''. Cette seule mesure ne suffit pas a tout resoudre, mais elle diminue fortement le risque de reutilisation differee et rend les captures d'ecran beaucoup moins utiles.
+
+D'un point de vue technique, cette evolution pourrait s'appuyer sur la structure deja existante des \texttt{SessionCode} : nonce, signature, expiration et etat de consommation. Il faudrait surtout reduire drastiquement la duree de vie par defaut, automatiser la regeneration et faire evoluer les frontends pour actualiser l'affichage sans intervention manuelle du professeur.
+
+\paragraph{2. Authentification forte dans l'application mobile}
+
+La deuxieme amelioration consisterait a associer la validation de presence a une authentification forte de l'etudiant dans l'application mobile. Une piste realiste serait d'imposer, avant le pointage, une validation biometrique locale du type Face ID, empreinte digitale ou code de deblocage securise du telephone.
+
+L'avantage de cette approche est double. D'une part, elle confirme que l'action de pointage est effectivement realisee par le proprietaire legitime de l'appareil. D'autre part, elle ne necessite pas de stocker de donnees biometriques cote serveur. La biometrie reste entierement geree par le systeme d'exploitation du telephone, ce qui preserve le respect des contraintes de securite et de protection des donnees. Le backend n'aurait pas besoin de connaitre l'empreinte ou le visage ; il aurait seulement besoin de savoir qu'une verification locale reussie a bien eu lieu sur l'appareil de l'utilisateur authentifie.
+
+Dans CEPREA, cette proposition s'integre bien avec l'existence deja prevue d'une application mobile. Il s'agirait moins d'un changement architectural complet que d'un renforcement du flux de pointage etudiant.
+
+\paragraph{3. Renforcement des regles metier cote backend}
+
+En complement des QR codes dynamiques et de l'authentification locale forte, le backend devrait continuer a appliquer des regles metier strictes au moment du pointage. Plusieurs de ces regles existent deja partiellement dans CEPREA, mais l'idee serait ici de les formaliser comme une vraie politique de securite du pointage.
+
+Le backend devrait verifier de facon systematique :
+
+\begin{itemize}
+  \item l'authentification effective de l'utilisateur ;
+  \item l'inscription de l'etudiant au cours ou a l'UE concernes ;
+  \item la validite de la fenetre temporelle de presence, par exemple une marge de quelques minutes avant et apres le debut du cours ;
+  \item l'absence de doublon de pointage ;
+  \item la validite cryptographique du QR code ou du code alphanumerique ;
+  \item l'expiration effective du code ;
+  \item eventuellement le perimetre contextuel de la seance, comme le groupe ou le type de session.
+\end{itemize}
+
+Cette approche est importante parce qu'elle rappelle que la securite ne repose pas uniquement sur le support visuel du QR code. Elle repose aussi sur la qualite des verifications cote serveur. En pratique, plusieurs briques sont deja presentes dans CEPREA : controle de l'inscription a l'UE, verification de l'expiration, prevention des doublons et gestion d'un code de seance signe. La proposition consiste donc a renforcer, homogener et durcir ces controles plutot qu'a repartir de zero.
+
+\paragraph{4. Journalisation antifraude}
+
+Une autre evolution importante serait d'introduire une journalisation antifraude dediee au pointage. L'idee serait de conserver une trace non seulement des validations reussies, mais aussi des tentatives refusees ou suspectes.
+
+Les informations journalisees pourraient inclure :
+
+\begin{itemize}
+  \item l'identifiant de l'etudiant ;
+  \item la seance concernee ;
+  \item la date et l'heure exactes de la tentative ;
+  \item le resultat de la tentative, par exemple acceptee, refusee, expiree, doublon ou hors fenetre ;
+  \item l'identifiant du terminal ou un identifiant technique non intrusif de l'appareil ;
+  \item le motif detaille du refus si applicable.
+\end{itemize}
+
+Une telle journalisation servirait a plusieurs fins. Elle permettrait d'ameliorer la tracabilite en cas de contestation, d'identifier des comportements repetitifs anormaux et de donner au personnel administratif ou enseignant des elements plus solides en cas de suspicion de fraude. Cette proposition rejoint directement l'une des faiblesses deja identifiees dans le bilan du cahier des charges : l'absence d'un veritable audit log metier exhaustif.
+
+\paragraph{5. Introduction d'un statut intermediaire}
+
+Enfin, une evolution interessante serait d'introduire un statut intermediaire de presence, par exemple \texttt{PRESENCE\_A\_VERIFIER}. Ce statut permettrait de traiter les situations ambiguës sans forcer immediatement une decision binaire entre present et absent.
+
+Ce type de statut serait utile dans plusieurs cas :
+
+\begin{itemize}
+  \item pointage realise dans une fenetre inhabituelle ;
+  \item tentative effectuee depuis un contexte technique juge douteux ;
+  \item incoherence entre plusieurs signaux de validation ;
+  \item besoin de verification humaine par le professeur ou le secretariat.
+\end{itemize}
+
+Au lieu de rejeter systematiquement la tentative ou de l'accepter de facon trop permissive, le systeme pourrait marquer la presence comme provisoire, puis laisser un humain confirmer ou corriger la situation. Cette approche est souvent plus realiste dans un cadre academique, car elle combine automatisation et controle humain.
+
+\paragraph{Synthese de la proposition}
+
+Cette evolution transformerait CEPREA en un systeme non seulement automatise, mais aussi plus fiable, plus securise et plus resistant aux tentatives de fraude. Elle s'inscrit bien dans la logique du projet, car elle ne contredit pas l'architecture actuelle ; elle la prolonge. Le systeme de pointage resterait simple a utiliser pour les etudiants et les professeurs, tout en s'appuyant sur une verification multicouche : code ephemere, authentification forte, verifications metier serveur, journalisation antifraude et validation humaine lorsque cela est necessaire.
+
+Autrement dit, la possession du code ne serait plus suffisante a elle seule. La presence deviendrait le resultat d'un faisceau de preuves coherentes, ce qui renforcerait fortement la credibilite administrative et pedagogique de CEPREA.
+
+\section{Glossaire}
+
+\begin{itemize}
+  \item \textbf{UE} : unite d'enseignement ;
+  \item \textbf{Session} : occurrence concrete d'un cours a une date et une heure donnees ;
+  \item \textbf{Presence} : etat d'un etudiant pour une session ;
+  \item \textbf{Justificatif} : document associe a une absence ;
+  \item \textbf{Seed} : donnees initiales injectees dans la base ;
+  \item \textbf{Migration} : evolution versionnee du schema ;
+  \item \textbf{ICS} : format de calendrier utilise pour importer les seances ADE ;
+  \item \textbf{API-first} : approche dans laquelle le backend porte d'abord le contrat d'API.
+\end{itemize}
+
+\section{Bibliographie}
+
+\begin{itemize}
+  \item code source du depot CEPREA ;
+  \item \texttt{README.md} du projet ;
+  \item \texttt{documents/cahier\_de\_charges\_CEPREA.pdf} ;
+  \item support de cours relatif au \textit{Programmer's Guide} ;
+  \item scripts, Dockerfiles, fichiers Compose et migrations presents dans le depot.
+\end{itemize}
+
+\section{Annexes}
+
+\subsection{Rappel des points d'entree techniques}
+
+\begin{itemize}
+  \item backend FastAPI : \texttt{project/backend/app/main.py} ;
+  \item agregateur de routes : \texttt{project/backend/app/route/route.py} ;
+  \item modeles SQLAlchemy : \texttt{project/backend/app/schema/models.py} ;
+  \item connexion base de donnees : \texttt{project/backend/app/database/database.py} ;
+  \item seed et import ADE : \texttt{project/backend/app/database/insert\_db.py} ;
+  \item migrations : \texttt{project/backend/alembic/} ;
+  \item frontend web : \texttt{project/frontend\_web/src/} ;
+  \item frontend mobile : \texttt{project/frontend\_mobile/src/}.
+\end{itemize}
+
+\section{Conclusion}
+
+CEPREA est une architecture \textit{API-first} coherente avec un besoin multi-clients web et mobile. Le choix de FastAPI, d'un modele relationnel SQLAlchemy/MySQL et d'une dockerisation complete est justifie par la nature du projet : plusieurs roles, des regles metier clairement identifiees, un besoin de tracabilite et un environnement reproductible pour le developpement, l'evaluation et le deploiement.
+
+Le bilan du cahier des charges montre que les fondations sont solides et que les principaux parcours metier existent deja. Le travail restant ne consiste donc pas a recommencer le projet, mais a consolider les garanties les plus sensibles : anti-rejeu du check-in, auditabilite, validation documentaire des roles et exigences non fonctionnelles de securite et d'exploitation.
+
+\end{document}
